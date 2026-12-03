@@ -60,7 +60,7 @@ async function avanzar(n,sig){try{await rpc('avanzar_paso',{p_cedula:S.ced,p_pas
 // ---------- 1. Bienvenida ----------
 function bienvenida(){
   pantalla(1,`<div class="hero" aria-hidden="true">🫙</div><h1 class="c">Gracias por existir – La gratitud como hábito familiar</h1>
-  <div class="card palabras"><h2>Palabras del consejero</h2><p>Estimadas familias: los hijos aprenden más de lo que ven en casa que de lo que escuchan. Por eso los invito a dar el ejemplo.</p><p>Les pido que se tomen el tiempo de hacer este taller con calma y de forma real, no solo para cumplir ni para llenar un requisito. Siéntense con sus hijos, conversen, agradézcanse de verdad y vivan la actividad juntos.</p><p><b>Eso es educar:</b> estar presentes y enseñar con el ejemplo. Muchas gracias por su compromiso.</p><button class="btn sec" id="pal-oir" type="button">🔊 Escuchar</button></div>
+  <div class="card palabras"><h2>Palabras del consejero</h2><p>Estimadas familias: los hijos aprenden más de lo que ven en casa que de lo que escuchan. Por eso los invito a dar el ejemplo.</p><p>Les pido que se tomen el tiempo de hacer este taller con calma y de forma real, no solo para cumplir ni para llenar un requisito. Siéntense con sus hijos, conversen, agradézcanse de verdad y vivan la actividad juntos.</p><p><b>Eso es educar:</b> estar presentes y enseñar con el ejemplo. Muchas gracias por su compromiso.</p><p class="ayuda-txt" id="pal-hint" hidden><b>👆 Toque cualquier parte vacía de la pantalla para escuchar este mensaje.</b></p><button class="btn sec" id="pal-oir" type="button">🔊 Escuchar</button></div>
   <div class="card"><p>Taller para familias de 9.º C. Es muy sencillo:</p><ol><li>Escriba sus datos.</li><li>Lea el taller.</li><li>Haga la actividad en familia.</li><li>Reciba su constancia.</li></ol><p>Tome unos 15 minutos. Puede hacerlo del 2 al 4 de diciembre.</p></div>
   <button class="btn" id="b1">Comenzar</button><button class="btn sec" id="b2">Ya empecé. Quiero continuar</button>`);
   $('#b1').onclick=registro;$('#b2').onclick=reanudar;
@@ -72,11 +72,11 @@ function bienvenida(){
     const u=new SpeechSynthesisUtterance(Array.from(document.querySelectorAll('.palabras h2,.palabras p')).map(x=>x.innerText).join('. '));u.lang='es-PA';
     const vs=speechSynthesis.getVoices(),vz=vs.filter(v=>/^es-PA/i.test(v.lang))[0]||vs.filter(v=>/^es/i.test(v.lang))[0];
     if(vz)u.voice=vz;else u.lang='es-ES';
-    u.onstart=()=>{empezo=true;po.textContent=T2};u.onend=u.onerror=()=>{po.textContent=T1};
+    u.onstart=()=>{empezo=true;po.textContent=T2;$('#pal-hint').hidden=true};u.onend=u.onerror=()=>{po.textContent=T1};
     po.textContent=T2;speechSynthesis.speak(u);
     setTimeout(()=>{if(!empezo&&!speechSynthesis.speaking){speechSynthesis.cancel();po.textContent=T1;armar()}},1200)};
   // Si el navegador bloquea el audio automático, arranca con el primer toque en la pantalla
-  const armar=()=>{if(armado)return;armado=true;
+  const armar=()=>{$('#pal-hint').hidden=false;if(armado)return;armado=true;
     const ev=['pointerdown','touchend','keydown','click'];
     const go=e=>{if(!$('#pal-oir')){ev.forEach(n=>document.removeEventListener(n,go,true));return}
       if(e.target&&e.target.closest&&e.target.closest('button,a,input'))return;
