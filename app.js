@@ -73,7 +73,7 @@ function reanudar(){
 }
 async function entrar(c){
   const r=await rpc('consultar_progreso',{p_cedula:c});if(!r||!r.existe)return false;
-  Object.assign(S,{ced:c,nombre:r.nombre,apellido:r.apellido,estudiante:r.estudiante,codigo:r.codigo,completado_en:r.completado_en});
+  S.ev=r.ev||{};Object.assign(S,{ced:c,nombre:r.nombre,apellido:r.apellido,estudiante:r.estudiante,codigo:r.codigo,completado_en:r.completado_en});
   localStorage.setItem('gpe_ced',c);
   if(r.completado_en)constancia();else if(r.paso>=5)compromiso();else if(r.paso===4)foto();else lectura(0);
   return true;
@@ -94,8 +94,7 @@ function registro(corr){
   <div id="bc"><label for="ce">Cédula del estudiante</label><input id="ce" type="text" autocomplete="off"><p class="err" id="e-ce"></p><button type="button" class="btn sec" id="t1">El estudiante no tiene cédula</button></div>
   <div id="bf" hidden><label for="fn">Fecha de nacimiento del estudiante</label><input id="fn" type="date"><p class="err" id="e-fn"></p><button type="button" class="btn sec" id="t2">Mejor escribir la cédula</button></div>
   <label for="gr">Grupo</label><input id="gr" type="text" value="9.º C" readonly>
-  <label class="chk" for="chk"><input id="chk" type="checkbox"><span>Autorizo el uso de estos datos (incluida mi cédula y mi número de WhatsApp) únicamente para comprobar que realicé el taller. Solo el docente podrá verlos.</span></label><p class="err" id="e-chk"></p>
-  <div class="msg" id="msg"></div><button class="btn" type="submit" id="env">Continuar</button><button type="button" class="btn sec" id="vol">← Volver</button></form>`);
+  <p class="ayuda-txt" style="margin-top:22px">Al continuar, usted autoriza el uso de estos datos (incluida su cédula y su número de WhatsApp) únicamente para comprobar que realizó el taller. Solo el docente podrá verlos.</p><div class="msg" id="msg"></div><button class="btn" type="submit" id="env">Continuar</button><button type="button" class="btn sec" id="vol">← Volver</button></form>`);
   $('#vol').onclick=()=>corr?lectura(0):bienvenida();
   $('#fc').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#e-fc').textContent='';
     try{fced=await comprimir(f);$('#vista').innerHTML='<img class="vista" alt="Foto de su cédula" src="'+URL.createObjectURL(fced)+'">';$('#lfc').textContent='🔄 Repetir foto'}catch(x){$('#e-fc').textContent='No pudimos leer la foto. Intente de nuevo.'}};
@@ -114,7 +113,6 @@ function registro(corr){
     let ce=null,alt=null;
     if(sin){alt=v('fn');if(!alt)err.fn='Escriba la fecha de nacimiento.'}
     else{ce=normCed(v('ce'));if(!RX.test(ce))err.ce='Revise la cédula del estudiante, o toque "El estudiante no tiene cédula".'}
-    if(!$('#chk').checked)err.chk='Para continuar, marque la casilla de autorización.';
     const ks=Object.keys(err);
     if(ks.length){ks.forEach(k=>{$('#e-'+k).textContent=err[k];const i=$('#'+k);if(i)i.setAttribute('aria-invalid','true')});const p=$('#e-'+ks[0]);p.scrollIntoView({block:'center'});return}
     const b=$('#env');b.disabled=true;b.textContent='Guardando…';
@@ -129,16 +127,20 @@ const L=[0,1,2,3,4,'e1',5,6,'e2'];
 function lectura(k){
   const i=L[k];if(typeof i==='string')return evid(k,i);
   const x=R[i];
-  pantalla(3,`<p class="sub">Lectura ${i+1} de ${R.length}</p><h1>${x[0]}</h1><div class="card" id="txt">${x[1]}</div>
+  pantalla(3,`<p class="sub">Lectura ${i+1} de ${R.length}</p><h1>${x[0]}</h1><div class="card" id="txt">${x[1]}</div><div id="fl"></div>
   <button class="btn sec" id="oir">🔊 Escuchar</button><div class="msg" id="msg"></div><button class="btn" id="sig" disabled></button><button class="btn sec" id="vol">← ${k?'Volver':'Corregir mis datos'}</button>`);
   $('#vol').onclick=()=>k?lectura(k-1):registro(true);
-  const b=$('#sig');let s=25;
-  (function tick(){if(s>0){b.textContent='Continuar (espere '+s+' s)';s--;T=setTimeout(tick,1000)}else{b.disabled=false;b.textContent='Continuar'}})();
-  const o=$('#oir');if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)o.hidden=true;
-  o.onclick=()=>{if(speechSynthesis.speaking){speechSynthesis.cancel();o.textContent='🔊 Escuchar';return}
-    const u=new SpeechSynthesisUtterance(x[0]+'. '+$('#txt').innerText);u.lang='es-PA';
+  const b=$('#sig'),d={t:false,s:!window.IntersectionObserver};let s=25;
+  const ver=()=>{if(d.t&&d.s){b.disabled=false;b.textContent='Continuar'}else if(d.t)b.textContent='Lea hasta el final para continuar'};
+  (function tick(){if(s>0){b.textContent='Continuar (espere '+s+' s)';s--;T=setTimeout(tick,1000)}else{d.t=true;ver()}})();
+  if(!d.s){const io=new IntersectionObserver(e=>{if(e[0].isIntersecting){d.s=true;io.disconnect();ver()}});io.observe($('#fl'))}
+  const o=$('#oir'),ok=!!(window.speechSynthesis&&window.SpeechSynthesisUtterance);
+  if(!ok)o.hidden=true;
+  const oir=()=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(x[0]+'. '+$('#txt').innerText);u.lang='es-PA';
     const vs=speechSynthesis.getVoices(),vz=vs.filter(v=>/^es-PA/i.test(v.lang))[0]||vs.filter(v=>/^es/i.test(v.lang))[0];if(vz)u.voice=vz;else u.lang='es-ES';
     u.onend=()=>{o.textContent='🔊 Escuchar'};o.textContent='⏹ Detener';speechSynthesis.speak(u)};
+  o.onclick=()=>{if(speechSynthesis.speaking){speechSynthesis.cancel();o.textContent='🔊 Escuchar'}else oir()};
+  if(ok)try{oir()}catch(e){}
   b.onclick=()=>{b.disabled=true;if(k<L.length-1)lectura(k+1);else avanzar(4,foto)};
 }
 
@@ -157,34 +159,43 @@ function foto(){
     catch(z){falla('No pudimos subir la foto. Puede intentar otra vez u omitir este paso.');$('#ok').disabled=false;$('#ok').textContent='Continuar con esta foto'}};
 }
 
-// ---------- Evidencias por actividad ----------
+// ---------- Evidencias por actividad (foto + texto, obligatorias) ----------
 const camHTML=(id,t)=>`<div id="v${id}"></div><input class="vh" id="${id}" type="file" accept="image/*" capture="environment"><label class="btn" for="${id}" id="l${id}">📷 ${t}</label>`;
 function camBind(id,cb){$('#'+id).onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const b=await comprimir(f);$('#v'+id).innerHTML='<img class="vista" alt="Foto tomada" src="'+URL.createObjectURL(b)+'">';$('#l'+id).textContent='🔄 Repetir foto';cb(b)}catch(x){falla('No pudimos leer la foto. Intente de nuevo.')}}}
-const EV={e1:['Evidencia: La palabra mágica','Tomen una foto de la familia haciendo la Actividad 1, o de los papelitos con las gracias.','act1'],
-  e2:['Evidencia: Gracias por existir','Tomen una foto de la familia haciendo la Actividad 2, o de las hojas con los mensajes.','act2']};
+const EV={e1:['Evidencia: La palabra mágica','Tomen una foto de la familia haciendo la Actividad 1, o de los papelitos con las gracias.','act1','Escriba una frase de gracias que dijo su familia'],
+  e2:['Evidencia: Gracias por existir','Tomen una foto de la familia haciendo la Actividad 2, o de las hojas con los mensajes.','act2','Escriba una de las frases "Gracias por…" que escribieron']};
+function validar(f,ya){const tx=$('#tx').value.trim();$('#e-cf').textContent='';$('#e-tx').textContent='';let bad=0;
+  if(!f&&!ya){$('#e-cf').textContent='Falta la foto. Toque el botón para tomarla.';bad=1}
+  if(tx.length<10){$('#e-tx').textContent='Escriba una frase corta (mínimo 10 letras).';bad=1}
+  if(bad){$('#e-cf').scrollIntoView({block:'center'});return null}return tx}
+const evCampos=(t,ya)=>`${ya?'<p><b>✓ Ya guardó esta evidencia.</b> Puede continuar o cambiarla.</p>':''}${camHTML('cf','Tomar foto')}<p class="err" id="e-cf"></p><label for="tx">${t}</label><textarea id="tx" rows="4" maxlength="300"></textarea><p class="err" id="e-tx"></p>`;
 function evid(k,t){
-  const x=EV[t];let f=null;
-  pantalla(3,`<p class="sub">Evidencia de la actividad</p><h1>${x[0]}</h1><div class="card"><p>${x[1]}</p>${camHTML('cf','Tomar foto')}</div><div class="msg" id="msg"></div><button class="btn verde" id="ok" hidden>Guardar y continuar</button><button class="btn sec" id="no">No puedo tomar la foto</button><button class="btn sec" id="vol">← Volver</button>`);
+  const x=EV[t],ya=!!(S.ev&&S.ev[x[2]]);let f=null;
+  pantalla(3,`<p class="sub">Evidencia de la actividad</p><h1>${x[0]}</h1><div class="card"><p>${x[1]}</p>${evCampos(x[3],ya)}</div><div class="msg" id="msg"></div><button class="btn verde" id="ok">Guardar y continuar</button><button class="btn sec" id="vol">← Volver</button>`);
   const sig=()=>k<L.length-1?lectura(k+1):avanzar(4,foto);
-  camBind('cf',b=>{f=b;$('#ok').hidden=false;$('#no').hidden=true});
-  $('#no').onclick=sig;$('#vol').onclick=()=>lectura(k-1);
-  $('#ok').onclick=async()=>{$('#ok').disabled=true;$('#ok').textContent='Guardando…';
-    try{const p=await subir(f);await rpc('guardar_evidencia',{p_cedula:S.ced,p_tipo:x[2],p_path:p});sig()}
-    catch(e){falla('No pudimos subir la foto. Intente otra vez o toque "No puedo tomar la foto".');$('#ok').disabled=false;$('#ok').textContent='Guardar y continuar'}};
+  camBind('cf',b=>{f=b;$('#e-cf').textContent=''});
+  $('#vol').onclick=()=>lectura(k-1);
+  $('#ok').onclick=async()=>{if(ya&&!f&&!$('#tx').value.trim())return sig();
+    const tx=validar(f,ya);if(tx===null)return;
+    if(!f){return falla('Para cambiar la evidencia, tome la foto de nuevo.')}
+    $('#ok').disabled=true;$('#ok').textContent='Guardando…';
+    try{const p=await subir(f);await rpc('guardar_evidencia',{p_cedula:S.ced,p_tipo:x[2],p_path:p,p_texto:tx});(S.ev=S.ev||{})[x[2]]=true;sig()}
+    catch(e){falla('No pudimos guardar la evidencia. Revise su internet e intente otra vez.');$('#ok').disabled=false;$('#ok').textContent='Guardar y continuar'}};
 }
 
 // ---------- 5. Compromiso ----------
 function compromiso(){
-  let f=null;
-  pantalla(5,`<h1>Compromiso familiar para diciembre: El frasco de la gratitud</h1><div class="card">${G}</div><div class="card"><h2>Evidencia del frasco</h2><p>Tome una foto del frasco o la caja de la gratitud, o del lugar donde lo pondrán.</p>${camHTML('cf','Tomar foto del frasco')}</div><div class="msg" id="msg"></div><button class="btn verde" id="fin" hidden>He terminado el taller</button><button class="btn sec" id="no">No puedo tomar la foto</button><button class="btn sec" id="vol">← Volver</button>`);
-  camBind('cf',b=>{f=b;$('#fin').hidden=false;$('#no').hidden=true});
-  $('#no').onclick=()=>{$('#no').hidden=true;$('#fin').hidden=false};
+  const ya=!!(S.ev&&S.ev.frasco);let f=null;
+  pantalla(5,`<h1>Compromiso familiar para diciembre: El frasco de la gratitud</h1><div class="card">${G}</div><div class="card"><h2>Evidencia del frasco</h2><p>Tome una foto del frasco o la caja de la gratitud, o del lugar donde lo pondrán.</p>${evCampos('Escriba cuándo abrirán el frasco (por ejemplo, Nochebuena)',ya)}</div><div class="msg" id="msg"></div><button class="btn verde" id="fin">He terminado el taller</button><button class="btn sec" id="vol">← Volver</button>`);
+  camBind('cf',b=>{f=b;$('#e-cf').textContent=''});
   $('#vol').onclick=foto;
-  $('#fin').onclick=async()=>{$('#fin').disabled=true;
-    try{if(f){const p=await subir(f);await rpc('guardar_evidencia',{p_cedula:S.ced,p_tipo:'frasco',p_path:p})}
+  $('#fin').onclick=async()=>{const tx=validar(f,ya);if(tx===null)return;
+    $('#fin').disabled=true;
+    try{if(f){const p=await subir(f);await rpc('guardar_evidencia',{p_cedula:S.ced,p_tipo:'frasco',p_path:p,p_texto:tx});S.ev=S.ev||{};S.ev.frasco=true}
+      else{falla('Para cambiar la evidencia, tome la foto de nuevo.');$('#fin').disabled=false;return}
       const r=await rpc('completar',{p_cedula:S.ced});Object.assign(S,{nombre:r.nombre,apellido:r.apellido,estudiante:r.estudiante,codigo:r.codigo,completado_en:r.completado_en});constancia()}
-    catch(e){falla();$('#fin').disabled=false}};
+    catch(e){falla('No pudimos terminar. Revise su internet e intente de nuevo. Si faltó alguna evidencia, vuelva y complétela.');$('#fin').disabled=false}};
 }
 
 // ---------- 6. Constancia ----------

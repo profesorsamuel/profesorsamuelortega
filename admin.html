@@ -9,7 +9,7 @@
 <div id="panel" hidden><h1 id="cont"></h1><div class="msg" id="pm"></div>
 <div class="bar2"><button class="btn" id="xl">Exportar a Excel</button><button class="btn sec" id="mn">Registrar manualmente</button><button class="btn sec" id="del">Eliminar fotos de cédula</button><button class="btn sec" id="out">Salir</button></div>
 <div class="tw"><table><thead><tr><th>Nombre</th><th>Estudiante</th><th>WhatsApp</th><th>Estado</th><th>Finalizó</th><th>Acciones</th></tr></thead><tbody id="tb"></tbody></table></div></div>
-<dialog id="dg"><img id="im" alt="Foto"><br><button class="b" id="cl">Cerrar</button></dialog></main>
+<dialog id="dg"><img id="im" alt="Foto"><div id="tx" style="white-space:pre-wrap;font-size:18px"></div><br><button class="b" id="cl">Cerrar</button></dialog></main>
 <script src="config.js"></script><script src="app.js"></script>
 <script>
 const C=CONFIG,$=s=>document.querySelector(s),U=C.SUPABASE_URL,TOTAL=26;let tok,rows=[];
@@ -32,16 +32,18 @@ async function cargarTabla(){
   $('#tb').innerHTML=rows.map((x,i)=>`<tr><td>${esc(x.nombre+' '+x.apellido)}</td><td>${esc(x.estudiante_nombre)}</td>
   <td>${esc(x.whatsapp)} <a class="b" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp a ${esc(x.nombre)}" href="https://wa.me/${x.whatsapp.replace(/\D/g,'')}">💬</a></td>
   <td>${est(x)}<br><small>Evidencias: ${ev(x)}/4</small></td><td>${fecha(x.completado_en)}</td><td>${x.foto_cedula_path?`<button class="b" data-f="c" data-i="${i}">Ver cédula</button>`:(x.foto_cedula_eliminada?'<small>Foto eliminada</small>':'')}
-  ${x.foto_familia_path?`<button class="b" data-f="f" data-i="${i}">Ver foto familia</button>`:''}${x.foto_act1_path?`<button class="b" data-f="a1" data-i="${i}">Ver Actividad 1</button>`:''}${x.foto_act2_path?`<button class="b" data-f="a2" data-i="${i}">Ver Actividad 2</button>`:''}${x.foto_frasco_path?`<button class="b" data-f="fr" data-i="${i}">Ver frasco</button>`:''}${x.completado_en?`<button class="b" data-f="p" data-i="${i}">Reimprimir constancia</button>`:''}</td></tr>`).join('')}
+  ${x.foto_familia_path?`<button class="b" data-f="f" data-i="${i}">Ver foto familia</button>`:''}${x.foto_act1_path?`<button class="b" data-f="a1" data-i="${i}">Ver Actividad 1</button>`:''}${x.foto_act2_path?`<button class="b" data-f="a2" data-i="${i}">Ver Actividad 2</button>`:''}${x.foto_frasco_path?`<button class="b" data-f="fr" data-i="${i}">Ver frasco</button>`:''}${(x.texto_act1||x.texto_act2||x.texto_frasco)?`<button class="b" data-f="t" data-i="${i}">Ver respuestas</button>`:''}${x.completado_en?`<button class="b" data-f="p" data-i="${i}">Reimprimir constancia</button>`:''}</td></tr>`).join('')}
 $('#tb').onclick=async e=>{const b=e.target.closest('[data-f]');if(!b)return;const x=rows[b.dataset.i],k=b.dataset.f;$('#pm').textContent='';
-  try{if(k==='p'){const bl=await crearPDF({nombre:x.nombre,apellido:x.apellido,estudiante:x.estudiante_nombre,completado_en:x.completado_en,codigo:x.codigo_constancia});const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='Constancia-'+x.codigo_constancia+'.pdf';a.click();return}
+  try{if(k==='t'){$('#im').hidden=true;$('#tx').textContent='Actividad 1: '+(x.texto_act1||'—')+'\n\nActividad 2: '+(x.texto_act2||'—')+'\n\nFrasco: '+(x.texto_frasco||'—');$('#dg').showModal();return}
+    $('#im').hidden=false;$('#tx').textContent='';
+    if(k==='p'){const bl=await crearPDF({nombre:x.nombre,apellido:x.apellido,estudiante:x.estudiante_nombre,completado_en:x.completado_en,codigo:x.codigo_constancia});const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='Constancia-'+x.codigo_constancia+'.pdf';a.click();return}
     const p={c:x.foto_cedula_path,f:x.foto_familia_path,a1:x.foto_act1_path,a2:x.foto_act2_path,fr:x.foto_frasco_path}[k];
     const r=await fetch(U+'/storage/v1/object/sign/evidencias/'+p,{method:'POST',headers:H(1),body:JSON.stringify({expiresIn:60})});
     if(!r.ok)throw 0;const j=await r.json();$('#im').src=U+'/storage/v1'+j.signedURL;$('#dg').showModal()}
   catch(z){$('#pm').textContent='No se pudo abrir. Intente de nuevo.'}};
 $('#cl').onclick=()=>{$('#im').removeAttribute('src');$('#dg').close()};
 $('#xl').onclick=async()=>{await cargar('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
-  const d=rows.map(x=>({Nombre:x.nombre,Apellido:x.apellido,WhatsApp:x.whatsapp,Cédula:x.cedula,Estudiante:x.estudiante_nombre,'Cédula del estudiante':x.estudiante_cedula||('Nac. '+x.estudiante_dato_alterno),'Fecha de finalización':fecha(x.completado_en),'Código de constancia':x.codigo_constancia,'Evidencias (de 4)':ev(x)}));
+  const d=rows.map(x=>({Nombre:x.nombre,Apellido:x.apellido,WhatsApp:x.whatsapp,Cédula:x.cedula,Estudiante:x.estudiante_nombre,'Cédula del estudiante':x.estudiante_cedula||('Nac. '+x.estudiante_dato_alterno),'Fecha de finalización':fecha(x.completado_en),'Código de constancia':x.codigo_constancia,'Evidencias (de 4)':ev(x),'Respuesta Act. 1':x.texto_act1||'','Respuesta Act. 2':x.texto_act2||'','Respuesta frasco':x.texto_frasco||''}));
   const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(d),'Registros');XLSX.writeFile(w,'registros-gracias-por-existir.xlsx')};
 $('#mn').onclick=async()=>{const nom=prompt('Nombre del padre/acudiente:');if(!nom)return;const ape=prompt('Apellido:');if(!ape)return;
   let w=(prompt('WhatsApp (8 dígitos):')||'').replace(/\D/g,'');if(w.length===11)w=w.slice(3);const c=norm(prompt('Cédula (ej. 8-123-456):')||'');

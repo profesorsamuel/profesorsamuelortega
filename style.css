@@ -15,6 +15,7 @@ ol,ul{padding-left:1.3em}li{margin:8px 0}
 label{display:block;font-weight:700;margin:20px 0 6px}
 .ayuda-txt{margin:0 0 6px;color:#3d5560}
 input[type=text],input[type=tel],input[type=date]{width:100%;min-height:56px;padding:10px 14px;font:inherit;color:var(--ink);background:#fff;border:2px solid #4f6e79;border-radius:12px}
+textarea{width:100%;min-height:110px;padding:10px 14px;font:inherit;color:var(--ink);background:#fff;border:2px solid #4f6e79;border-radius:12px}
 input[aria-invalid=true]{border-color:var(--err);border-width:3px}
 .chk{display:flex;gap:12px;align-items:flex-start;font-weight:400}
 .chk input{width:30px;height:30px;flex:none;margin-top:2px}
