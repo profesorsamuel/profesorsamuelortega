@@ -136,11 +136,26 @@ function lectura(k){
   if(!d.s){const io=new IntersectionObserver(e=>{if(e[0].isIntersecting){d.s=true;io.disconnect();ver()}});io.observe($('#fl'))}
   const o=$('#oir'),ok=!!(window.speechSynthesis&&window.SpeechSynthesisUtterance);
   if(!ok)o.hidden=true;
-  const oir=()=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(x[0]+'. '+$('#txt').innerText);u.lang='es-PA';
-    const vs=speechSynthesis.getVoices(),vz=vs.filter(v=>/^es-PA/i.test(v.lang))[0]||vs.filter(v=>/^es/i.test(v.lang))[0];if(vz)u.voice=vz;else u.lang='es-ES';
-    u.onend=()=>{o.textContent='🔊 Escuchar'};o.textContent='⏹ Detener';speechSynthesis.speak(u)};
-  o.onclick=()=>{if(speechSynthesis.speaking){speechSynthesis.cancel();o.textContent='🔊 Escuchar'}else oir()};
-  if(ok)try{oir()}catch(e){}
+  const txt='🔊 Escuchar',det='⏹ Detener';
+  let vivo=true,empezo=false;
+  const oir=()=>{speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(x[0]+'. '+$('#txt').innerText);u.lang='es-PA';
+    const vs=speechSynthesis.getVoices(),vz=vs.filter(v=>/^es-PA/i.test(v.lang))[0]||vs.filter(v=>/^es/i.test(v.lang))[0];
+    if(vz)u.voice=vz;else u.lang='es-ES';
+    u.onstart=()=>{empezo=true;if(vivo)o.textContent=det};
+    u.onend=()=>{if(vivo)o.textContent=txt};
+    u.onerror=()=>{if(vivo)o.textContent=txt};
+    o.textContent=det;speechSynthesis.speak(u);
+    // si el navegador bloqueó el audio automático, el botón vuelve a "Escuchar"
+    setTimeout(()=>{if(vivo&&!empezo&&!speechSynthesis.speaking){speechSynthesis.cancel();o.textContent=txt}},1500)};
+  o.onclick=()=>{if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();o.textContent=txt}else{empezo=false;oir()}};
+  if(ok){
+    // arranca solo; si las voces aún no cargaron, espera un instante y reintenta una vez
+    const arrancar=()=>{try{oir()}catch(e){o.textContent=txt}};
+    if(speechSynthesis.getVoices().length)arrancar();
+    else{let hecho=false;const go=()=>{if(hecho)return;hecho=true;arrancar()};speechSynthesis.onvoiceschanged=go;setTimeout(go,400)}
+    window.addEventListener('pagehide',()=>speechSynthesis.cancel(),{once:true});
+  }
   b.onclick=()=>{b.disabled=true;if(k<L.length-1)lectura(k+1);else avanzar(4,foto)};
 }
 
