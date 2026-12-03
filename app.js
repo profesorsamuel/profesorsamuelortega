@@ -19,10 +19,10 @@ window.crearPDF=async function(d){
   if(C.SELLO)try{p.addImage(C.SELLO,'PNG',W-56,H-66,34,34)}catch(e){}
   p.setTextColor(18,48,59);p.setFont('helvetica','bold');p.setFontSize(17);
   p.text('C.E.B.G. El Jiral  -  Escuela para Padres',W/2,34,{align:'center'});
-  p.setFontSize(38);p.text('CONSTANCIA',W/2,60,{align:'center'});
+  p.setFontSize(38);p.text('CERTIFICADO',W/2,60,{align:'center'});
   let f;try{f=new Date(d.completado_en).toLocaleString('es-PA',{dateStyle:'long',timeStyle:'short'})}catch(e){f=new Date(d.completado_en).toLocaleString()}
   p.setFont('helvetica','normal');p.setFontSize(16);
-  const t='Se hace constar que '+d.nombre+' '+d.apellido+', acudiente del estudiante '+d.estudiante+' del grupo 9.º C, completó el taller "Gracias por existir: La gratitud como hábito familiar" de la Dirección Nacional de Educación Comunitaria y Padres de Familia (MEDUCA), el '+f+'.';
+  const t='Se hace constar que '+d.nombre+' '+d.apellido+', acudiente del estudiante '+d.estudiante+' del grupo 9.º C, completó el curso en línea de Escuela para Padres, taller "Gracias por existir: La gratitud como hábito familiar", de la Dirección Nacional de Educación Comunitaria y Padres de Familia (MEDUCA), el '+f+'.';
   p.text(p.splitTextToSize(t,W-70),W/2,88,{align:'center',lineHeightFactor:1.6});
   p.line(W/2-50,163,W/2+50,163);p.setFont('helvetica','bold');p.setFontSize(14);
   p.text('Prof. Samuel Ortega',W/2,171,{align:'center'});p.setFont('helvetica','normal');
@@ -61,7 +61,7 @@ async function avanzar(n,sig){try{await rpc('avanzar_paso',{p_cedula:S.ced,p_pas
 function bienvenida(){
   pantalla(1,`<div class="hero" aria-hidden="true">🫙</div><h1 class="c">Gracias por existir – La gratitud como hábito familiar</h1>
   <div class="card palabras"><h2>Palabras del consejero</h2><p>Estimadas familias: los hijos aprenden más de lo que ven en casa que de lo que escuchan. Por eso los invito a dar el ejemplo.</p><p>Les pido que se tomen el tiempo de hacer este taller con calma y de forma real, no solo para cumplir ni para llenar un requisito. Siéntense con sus hijos, conversen, agradézcanse de verdad y vivan la actividad juntos.</p><p><b>Eso es educar:</b> estar presentes y enseñar con el ejemplo. Muchas gracias por su compromiso.</p><p class="ayuda-txt" id="pal-hint" hidden><b>👆 Toque cualquier parte vacía de la pantalla para escuchar este mensaje.</b></p><button class="btn sec" id="pal-oir" type="button">🔊 Escuchar</button></div>
-  <div class="card"><p>Taller para familias de 9.º C. Es muy sencillo:</p><ol><li>Escriba sus datos.</li><li>Lea el taller.</li><li>Haga la actividad en familia.</li><li>Reciba su constancia.</li></ol><p>Tome unos 15 minutos. Puede hacerlo del 2 al 4 de diciembre.</p></div>
+  <div class="card"><p>Taller para familias de 9.º C. Es muy sencillo:</p><ol><li>Escriba sus datos.</li><li>Lea el taller.</li><li>Haga la actividad en familia.</li><li>Reciba su certificado.</li></ol><p>Tome unos 15 minutos. Puede hacerlo del 2 al 4 de diciembre.</p></div>
   <button class="btn" id="b1">Comenzar</button><button class="btn sec" id="b2">Ya empecé. Quiero continuar</button>`);
   $('#b1').onclick=registro;$('#b2').onclick=reanudar;
   // Palabras del consejero: se leen en voz alta de una vez
@@ -236,25 +236,25 @@ function compromiso(){
 
 // ---------- 6. Constancia ----------
 async function constancia(){
-  pantalla(6,'<h1>Preparando su constancia…</h1><p>Un momento, por favor.</p>');
+  pantalla(6,'<h1>Preparando su certificado…</h1><p>Un momento, por favor.</p>');
   try{
     const ap=await rpc('consultar_aprobacion',{p_cedula:S.ced});if(!ap||!ap.aprobado)return revision();
-    const blob=await crearPDF(S),file=new File([blob],'Constancia-'+S.codigo+'.pdf',{type:'application/pdf'});
+    const blob=await crearPDF(S),file=new File([blob],'Certificado-'+S.codigo+'.pdf',{type:'application/pdf'});
     const share=!!(navigator.canShare&&navigator.canShare({files:[file]}));
-    pantalla(6,`<div class="hero" aria-hidden="true">🎉</div><h1 class="c">¡Felicidades, ${esc(S.nombre)}!</h1><div class="card"><p>Usted completó el taller. Gracias por existir, gracias por estar. Su código es <b>${esc(S.codigo)}</b>.</p>${share?'':'<p><b>Descargue el PDF y envíelo desde WhatsApp con el clip de adjuntar.</b></p>'}</div>
+    pantalla(6,`<div class="hero" aria-hidden="true">🎉</div><h1 class="c">¡Felicidades, ${esc(S.nombre)}!</h1><div class="card"><p>Su certificado de que completó el curso en línea de Escuela para Padres está listo. Gracias por existir, gracias por estar. Su código es <b>${esc(S.codigo)}</b>.</p>${share?'':'<p><b>Descargue el PDF y envíelo desde WhatsApp con el clip de adjuntar.</b></p>'}</div>
     ${share?'<button class="btn verde" id="sh">📲 Compartir por WhatsApp</button>':''}<a class="btn sec" id="dl" download="${esc(file.name)}">⬇️ Descargar PDF</a>`);
     $('#dl').href=URL.createObjectURL(blob);
-    if(share)$('#sh').onclick=()=>navigator.share({files:[file],title:'Mi constancia'}).catch(()=>{});
+    if(share)$('#sh').onclick=()=>navigator.share({files:[file],title:'Mi certificado'}).catch(()=>{});
   }catch(e){pantalla(6,'<h1>No pudimos crear el PDF</h1><div class="card"><p>Revise su internet e intente de nuevo.</p></div><button class="btn" id="re">Intentar de nuevo</button>');$('#re').onclick=constancia}
 }
 
 // ---------- 6b. En revisión (la constancia sale cuando el profesor aprueba) ----------
 function revision(){
-  pantalla(6,`<div class="hero" aria-hidden="true">📋</div><h1 class="c">¡Gracias, ${esc(S.nombre)}!</h1><div class="card"><p>Usted terminó todas las actividades. <b>El profesor las revisará</b> y, cuando las apruebe, podrá descargar aquí su constancia.</p><p>Su código es <b>${esc(S.codigo)}</b>.</p><p>Para ver si ya fue aprobada, abra esta página, toque <b>"Ya empecé. Quiero continuar"</b> y escriba su cédula.</p></div><div class="msg" id="msg"></div><button class="btn" id="rv">Ver si ya fue aprobada</button>`);
+  pantalla(6,`<div class="hero" aria-hidden="true">📋</div><h1 class="c">¡Taller terminado, ${esc(S.nombre)}!</h1><div class="card"><p>Usted terminó todas las actividades. <b>El profesor ahora las revisará.</b></p><p>Si todo está bien, le llegará un <b>certificado de que completó el curso en línea de Escuela para Padres</b>. Podrá descargarlo aquí cuando el profesor lo apruebe.</p><p>Su código es <b>${esc(S.codigo)}</b>.</p><p>Para ver si ya fue aprobado, abra esta página, toque <b>"Ya empecé. Quiero continuar"</b> y escriba su cédula.</p></div><div class="msg" id="msg"></div><button class="btn" id="rv">Ver si ya fue aprobado</button>`);
   $('#rv').onclick=async()=>{const b=$('#rv');b.disabled=true;b.textContent='Revisando…';
     try{const a=await rpc('consultar_aprobacion',{p_cedula:S.ced});
-      if(a&&a.aprobado)constancia();else{falla('Todavía está en revisión. Vuelva a intentarlo más tarde.');b.disabled=false;b.textContent='Ver si ya fue aprobada'}}
-    catch(e){falla();b.disabled=false;b.textContent='Ver si ya fue aprobada'}};
+      if(a&&a.aprobado)constancia();else{falla('Todavía está en revisión. Vuelva a intentarlo más tarde.');b.disabled=false;b.textContent='Ver si ya fue aprobado'}}
+    catch(e){falla();b.disabled=false;b.textContent='Ver si ya fue aprobado'}};
 }
 bienvenida();
 })();

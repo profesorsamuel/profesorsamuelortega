@@ -1,16 +1,16 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Panel del docente</title><link rel="stylesheet" href="style.css?v=6">
+<title>Panel del docente</title><link rel="stylesheet" href="style.css?v=7">
 <style>main{max-width:1100px}.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;background:#fff;font-size:18px}th,td{padding:10px;border-bottom:1px solid #b8c7cc;text-align:left;vertical-align:top}th{background:var(--pri);color:#fff}
 .b{display:inline-block;min-height:44px;margin:2px;padding:6px 12px;font:inherit;font-weight:700;color:var(--pri);background:#fff;border:2px solid var(--pri);border-radius:10px;cursor:pointer;text-decoration:none}
 .bar2{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.bar2 .btn{width:auto;margin:0}dialog{max-width:95vw;border-radius:14px}dialog img{max-width:100%;max-height:75vh}</style></head>
 <body><header>Panel del docente – Gracias por existir</header><main>
 <div id="login" class="card"><h1>Ingresar</h1><label for="em">Correo</label><input id="em" type="text" autocomplete="username"><label for="pw">Contraseña</label><input id="pw" type="password" autocomplete="current-password" style="width:100%;min-height:56px;font:inherit;padding:10px 14px;border:2px solid #4f6e79;border-radius:12px"><div class="msg" id="lm"></div><button class="btn" id="ent">Entrar</button></div>
 <div id="panel" hidden><h1 id="cont"></h1><div class="msg" id="pm"></div>
-<div class="bar2"><button class="btn" id="xl">Exportar a Excel</button><button class="btn sec" id="mn">Registrar manualmente</button><button class="btn sec" id="del">Eliminar fotos de cédula</button><button class="btn sec" id="out">Salir</button></div>
+<div class="bar2"><button class="btn" id="xl">Exportar a Excel</button><button class="btn" id="pdft">📄 PDF de todas las familias</button><button class="btn sec" id="mn">Registrar manualmente</button><button class="btn sec" id="del">Eliminar fotos de cédula</button><button class="btn sec" id="out">Salir</button></div>
 <div class="tw"><table><thead><tr><th>Nombre</th><th>Estudiante</th><th>WhatsApp</th><th>Estado</th><th>Finalizó</th><th>Acciones</th></tr></thead><tbody id="tb"></tbody></table></div></div>
 <dialog id="dg"><img id="im" alt="Foto"><div id="tx" style="white-space:pre-wrap;font-size:18px"></div><br><button class="b" id="cl">Cerrar</button></dialog></main>
-<script src="config.js?v=6"></script><script src="app.js?v=6"></script>
+<script src="config.js?v=7"></script><script src="app.js?v=7"></script>
 <script>
 const C=CONFIG,$=s=>document.querySelector(s),U=C.SUPABASE_URL,TOTAL=26;let tok,rows=[];
 const H=(j)=>Object.assign({apikey:C.SUPABASE_KEY,Authorization:'Bearer '+tok},j?{'Content-Type':'application/json'}:{});
@@ -23,17 +23,18 @@ const RX=/^(PE|E|N|[0-9]{1,2}(AV|PI)?)-[0-9]{1,4}-[0-9]{1,6}$/;
 
 // ---------- PDF de revisión para el docente ----------
 const lat=t=>String(t==null?'':t).replace(/[^\u0020-\u00FF\u2018-\u201D\u2026\n]/g,'');
-async function imgData(p){
+async function imgData(p,chica){
   const r=await fetch(U+'/storage/v1/object/sign/evidencias/'+p,{method:'POST',headers:H(1),body:JSON.stringify({expiresIn:60})});if(!r.ok)throw 0;
   const j=await r.json(),b=await (await fetch(U+'/storage/v1'+j.signedURL)).blob();
   const d=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=no;f.readAsDataURL(b)});
   const dim=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok([i.width,i.height]);i.onerror=no;i.src=d});
+  if(chica&&Math.max(dim[0],dim[1])>900){const k=900/Math.max(dim[0],dim[1]),cv=document.createElement('canvas'),im=await new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.src=d});cv.width=Math.round(dim[0]*k);cv.height=Math.round(dim[1]*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);return{d:cv.toDataURL('image/jpeg',.6),w:cv.width,h:cv.height}}
   return{d:d,w:dim[0],h:dim[1]}
 }
-async function crearPDFRevision(x){
-  await cargar('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
-  const p=new window.jspdf.jsPDF({unit:'mm',format:'letter'}),W=215.9,PH=279.4,M=15;
+async function agregarFamilia(p,x,primera,et,chica){
+  const W=215.9,M=15;
   const txt=(t,y,o)=>{const L=p.splitTextToSize(lat(t),W-2*M);p.text(L,M,y);return y+L.length*(o||6)};
+  if(!primera)p.addPage();et[p.getNumberOfPages()]=x.codigo_constancia+'  -  '+x.nombre+' '+x.apellido;
   p.setTextColor(11,85,99);p.setFont('helvetica','bold');p.setFontSize(20);
   p.text('Revisión del taller "Gracias por existir"',M,M+8);
   p.setTextColor(18,48,59);p.setFontSize(13);let y=M+20;
@@ -53,19 +54,32 @@ async function crearPDFRevision(x){
   txt('Este documento no incluye la cédula ni su foto. Puede verlas en el panel con el botón "Ver cédula".',y,5);
   const S2=[['Foto en familia',x.foto_familia_path,null,true],['Actividad 1: La palabra mágica',x.foto_act1_path,x.texto_act1],['Actividad 2: Gracias por existir',x.foto_act2_path,x.texto_act2],['Compromiso: El frasco de la gratitud',x.foto_frasco_path,x.texto_frasco]];
   for(const s of S2){
-    p.addPage();y=M+6;p.setTextColor(11,85,99);p.setFont('helvetica','bold');p.setFontSize(17);p.text(s[0],M,y);y+=8;
+    p.addPage();et[p.getNumberOfPages()]=x.codigo_constancia+'  -  '+x.nombre+' '+x.apellido;
+    y=M+6;p.setTextColor(11,85,99);p.setFont('helvetica','bold');p.setFontSize(17);p.text(s[0]+'  ('+lat(x.nombre+' '+x.apellido)+')',M,y);y+=8;
     p.setTextColor(18,48,59);
     if(s[1]){
-      try{const im=await imgData(s[1]),mw=W-2*M,mh=165;let w=mw,h=w*im.h/im.w;if(h>mh){h=mh;w=h*im.w/im.h}
+      try{const im=await imgData(s[1],chica),mw=W-2*M,mh=165;let w=mw,h=w*im.h/im.w;if(h>mh){h=mh;w=h*im.w/im.h}
         p.addImage(im.d,'JPEG',M+(mw-w)/2,y,w,h);y+=h+8}
       catch(e){p.setFont('helvetica','normal');p.setFontSize(12);p.setTextColor(179,38,30);p.text('No se pudo cargar la foto.',M,y);p.setTextColor(18,48,59);y+=10}
     }else{p.setFont('helvetica','normal');p.setFontSize(13);p.setTextColor(179,38,30);p.text('Sin foto.',M,y);p.setTextColor(18,48,59);y+=10}
     if(s[2]){p.setFont('helvetica','bold');p.setFontSize(12);p.text('Respuesta de la familia:',M,y);y+=6;p.setFont('helvetica','normal');p.setFontSize(13);y=txt(s[2],y,6)+4}
     if(s[3]){p.setFont('helvetica','normal');p.setFontSize(13);y+=2;p.text('[   ] Se ve el cuerpo completo (de pies a cabeza).',M,y);y+=8;p.text('[   ] Se ve a padres e hijos trabajando juntos.',M,y)}
   }
+}
+function pies(p,et){
   const n=p.getNumberOfPages();
-  for(let i=1;i<=n;i++){p.setPage(i);p.setFont('helvetica','normal');p.setFontSize(10);p.setTextColor(90,110,118);p.text('Código '+x.codigo_constancia+'  -  Página '+i+' de '+n,W/2,PH-8,{align:'center'})}
-  return p.output('blob');
+  for(let i=1;i<=n;i++){p.setPage(i);p.setFont('helvetica','normal');p.setFontSize(10);p.setTextColor(90,110,118);p.text(lat(et[i]||'')+'  -  Página '+i+' de '+n,215.9/2,279.4-8,{align:'center'})}
+}
+async function crearPDFRevision(x){
+  await cargar('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const p=new window.jspdf.jsPDF({unit:'mm',format:'letter'}),et={};
+  await agregarFamilia(p,x,true,et,false);pies(p,et);return p.output('blob');
+}
+async function crearPDFTodos(lista,prog){
+  await cargar('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const p=new window.jspdf.jsPDF({unit:'mm',format:'letter'}),et={};
+  for(let i=0;i<lista.length;i++){prog(i+1,lista.length);await agregarFamilia(p,lista[i],i===0,et,true)}
+  pies(p,et);return p.output('blob');
 }
 $('#ent').onclick=async()=>{$('#lm').textContent='';
   const r=await fetch(U+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:C.SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:$('#em').value.trim(),password:$('#pw').value})});
@@ -79,10 +93,10 @@ async function cargarTabla(){
   $('#tb').innerHTML=rows.map((x,i)=>`<tr><td>${esc(x.nombre+' '+x.apellido)}</td><td>${esc(x.estudiante_nombre)}</td>
   <td>${esc(x.whatsapp)} <a class="b" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp a ${esc(x.nombre)}" href="https://wa.me/${x.whatsapp.replace(/\D/g,'')}">💬</a></td>
   <td>${est(x)}<br><small>Evidencias: ${ev(x)}/4</small></td><td>${fecha(x.completado_en)}</td><td><button class="b" data-f="rev" data-i="${i}">📄 PDF de revisión</button>${x.completado_en?(x.aprobado_en?`<button class="b" data-f="noapr" data-i="${i}">Quitar aprobación</button>`:`<button class="b" data-f="apr" data-i="${i}">✅ Aprobar</button>`):''}${x.foto_cedula_path?`<button class="b" data-f="c" data-i="${i}">Ver cédula</button>`:(x.foto_cedula_eliminada?'<small>Foto eliminada</small>':'')}
-  ${x.foto_familia_path?`<button class="b" data-f="f" data-i="${i}">Ver foto familia</button>`:''}<button class="b" data-f="rep" data-i="${i}">${x.foto_familia_path?'Pedir repetir foto':'Pedir foto en familia'}</button>${x.foto_act1_path?`<button class="b" data-f="a1" data-i="${i}">Ver Actividad 1</button>`:''}${x.foto_act2_path?`<button class="b" data-f="a2" data-i="${i}">Ver Actividad 2</button>`:''}${x.foto_frasco_path?`<button class="b" data-f="fr" data-i="${i}">Ver frasco</button>`:''}${(x.texto_act1||x.texto_act2||x.texto_frasco)?`<button class="b" data-f="t" data-i="${i}">Ver respuestas</button>`:''}${x.completado_en?`<button class="b" data-f="p" data-i="${i}">Reimprimir constancia</button>`:''}</td></tr>`).join('')}
+  ${x.foto_familia_path?`<button class="b" data-f="f" data-i="${i}">Ver foto familia</button>`:''}<button class="b" data-f="rep" data-i="${i}">${x.foto_familia_path?'Pedir repetir foto':'Pedir foto en familia'}</button>${x.foto_act1_path?`<button class="b" data-f="a1" data-i="${i}">Ver Actividad 1</button>`:''}${x.foto_act2_path?`<button class="b" data-f="a2" data-i="${i}">Ver Actividad 2</button>`:''}${x.foto_frasco_path?`<button class="b" data-f="fr" data-i="${i}">Ver frasco</button>`:''}${(x.texto_act1||x.texto_act2||x.texto_frasco)?`<button class="b" data-f="t" data-i="${i}">Ver respuestas</button>`:''}${x.completado_en?`<button class="b" data-f="p" data-i="${i}">Reimprimir certificado</button>`:''}</td></tr>`).join('')}
 $('#tb').onclick=async e=>{const b=e.target.closest('[data-f]');if(!b)return;const x=rows[b.dataset.i],k=b.dataset.f;$('#pm').textContent='';
   try{if(k==='rep'){
-    if(!confirm('¿Pedir a '+x.nombre+' '+x.apellido+' que repita la foto en familia? Volverá a ese paso y su constancia quedará pendiente hasta que la suba de nuevo.'))return;
+    if(!confirm('¿Pedir a '+x.nombre+' '+x.apellido+' que repita la foto en familia? Volverá a ese paso y su certificado quedará pendiente hasta que la suba de nuevo.'))return;
     const r=await fetch(U+'/rest/v1/registros?id=eq.'+x.id,{method:'PATCH',headers:Object.assign(H(1),{Prefer:'return=minimal'}),body:JSON.stringify({paso_actual:4,completado_en:null,aprobado_en:null,foto_familia_path:null})});
     if(!r.ok)throw 0;
     $('#pm').textContent='Listo. Avise al padre por WhatsApp (se abrió el mensaje).';
@@ -90,10 +104,10 @@ $('#tb').onclick=async e=>{const b=e.target.closest('[data-f]');if(!b)return;con
     cargarTabla();return}
     if(k==='apr'||k==='noapr'){
       const ok=k==='apr';
-      if(!confirm(ok?'¿Aprobar el trabajo de '+x.nombre+' '+x.apellido+'? Podrá descargar su constancia.':'¿Quitar la aprobación de '+x.nombre+' '+x.apellido+'? Ya no podrá ver su constancia.'))return;
+      if(!confirm(ok?'¿Aprobar el trabajo de '+x.nombre+' '+x.apellido+'? Podrá descargar su certificado.':'¿Quitar la aprobación de '+x.nombre+' '+x.apellido+'? Ya no podrá ver su certificado.'))return;
       const r=await fetch(U+'/rest/v1/registros?id=eq.'+x.id,{method:'PATCH',headers:Object.assign(H(1),{Prefer:'return=minimal'}),body:JSON.stringify({aprobado_en:ok?new Date().toISOString():null})});
       if(!r.ok)throw 0;
-      $('#pm').textContent=ok?'Aprobado. Avise al padre por WhatsApp (botón 💬) para que descargue su constancia.':'Aprobación retirada.';
+      $('#pm').textContent=ok?'Aprobado. Avise al padre por WhatsApp (botón 💬) para que descargue su certificado.':'Aprobación retirada.';
       cargarTabla();return}
     if(k==='rev'){
       $('#pm').textContent='Preparando el PDF de revisión… puede tardar unos segundos.';
@@ -101,12 +115,20 @@ $('#tb').onclick=async e=>{const b=e.target.closest('[data-f]');if(!b)return;con
       $('#pm').textContent='PDF de revisión listo.';return}
     if(k==='t'){$('#im').hidden=true;$('#tx').textContent='Actividad 1: '+(x.texto_act1||'—')+'\n\nActividad 2: '+(x.texto_act2||'—')+'\n\nFrasco: '+(x.texto_frasco||'—');$('#dg').showModal();return}
     $('#im').hidden=false;$('#tx').textContent='';
-    if(k==='p'){const bl=await crearPDF({nombre:x.nombre,apellido:x.apellido,estudiante:x.estudiante_nombre,completado_en:x.completado_en,codigo:x.codigo_constancia});const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='Constancia-'+x.codigo_constancia+'.pdf';a.click();return}
+    if(k==='p'){const bl=await crearPDF({nombre:x.nombre,apellido:x.apellido,estudiante:x.estudiante_nombre,completado_en:x.completado_en,codigo:x.codigo_constancia});const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='Certificado-'+x.codigo_constancia+'.pdf';a.click();return}
     const p={c:x.foto_cedula_path,f:x.foto_familia_path,a1:x.foto_act1_path,a2:x.foto_act2_path,fr:x.foto_frasco_path}[k];
     const r=await fetch(U+'/storage/v1/object/sign/evidencias/'+p,{method:'POST',headers:H(1),body:JSON.stringify({expiresIn:60})});
     if(!r.ok)throw 0;const j=await r.json();$('#im').src=U+'/storage/v1'+j.signedURL;$('#dg').showModal()}
   catch(z){$('#pm').textContent='No se pudo abrir. Intente de nuevo.'}};
 $('#cl').onclick=()=>{$('#im').removeAttribute('src');$('#dg').close()};
+$('#pdft').onclick=async()=>{
+  const lista=rows.filter(x=>x.completado_en||ev(x)>0).sort((u,v)=>(u.apellido+u.nombre).localeCompare(v.apellido+v.nombre,'es'));
+  if(!lista.length){$('#pm').textContent='Todavía no hay trabajos para revisar.';return}
+  const b=$('#pdft');b.disabled=true;
+  try{const bl=await crearPDFTodos(lista,(i,n)=>{$('#pm').textContent='Preparando el PDF… familia '+i+' de '+n+'. No cierre esta página.'});
+    const l=document.createElement('a');l.href=URL.createObjectURL(bl);l.download='Revision-todas-las-familias.pdf';l.click();$('#pm').textContent='PDF de todas las familias listo ('+lista.length+' familias).'}
+  catch(e){$('#pm').textContent='No se pudo crear el PDF de todas. Pruebe con el PDF de revisión de cada familia.'}
+  b.disabled=false};
 $('#xl').onclick=async()=>{await cargar('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
   const d=rows.map(x=>({Nombre:x.nombre,Apellido:x.apellido,WhatsApp:x.whatsapp,Cédula:x.cedula,Estudiante:x.estudiante_nombre,'Cédula del estudiante':x.estudiante_cedula||('Nac. '+x.estudiante_dato_alterno),'Fecha de finalización':fecha(x.completado_en),'Código de constancia':x.codigo_constancia,'Aprobado el':fecha(x.aprobado_en),'Evidencias (de 4)':ev(x),'Respuesta Act. 1':x.texto_act1||'','Respuesta Act. 2':x.texto_act2||'','Respuesta frasco':x.texto_frasco||''}));
   const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(d),'Registros');XLSX.writeFile(w,'registros-gracias-por-existir.xlsx')};
