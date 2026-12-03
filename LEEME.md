@@ -8,6 +8,9 @@
 5. Menú **Authentication → Sign In / Providers**: apague **Allow new users to sign up** (así nadie más puede crear cuentas).
 6. Menú **Project Settings → API**: copie **Project URL** y la clave **anon public** (o "publishable"). NUNCA use la `service_role`.
 
+## A2. Aprobación del docente (obligatorio)
+En **SQL Editor → New query** pegue todo `aprobacion.sql` y toque **Run**. Hágalo ANTES de publicar los archivos nuevos: sin esto nadie recibe constancia.
+
 ## B. Configurar la página
 7. Abra `config.js` con el Bloc de notas. Pegue el Project URL y la clave anon. Cambie `WHATSAPP_AYUDA` por el número de ayuda (ej. `50761234567`). Guarde.
    (Opcional) Para logo y sello del centro, convierta las imágenes PNG a "data URL" base64 y péguelas en `LOGO` y `SELLO`.
@@ -30,7 +33,8 @@
 - [ ] Foto en familia: es obligatoria (no hay "Omitir"); sin foto no se puede continuar. En admin.html, "Pedir repetir foto" devuelve al padre a ese paso y abre WhatsApp con el aviso.
 - [ ] "He terminado el taller" muestra la constancia; el PDF (carta horizontal) NO muestra cédula, foto ni WhatsApp.
 - [ ] **Compartir por WhatsApp** abre la hoja de compartir con el PDF adjunto (Android y iPhone). Si el navegador no lo permite, solo aparece "Descargar PDF" y el texto del clip.
-- [ ] "Descargar PDF" funciona siempre.
+- [ ] Al terminar, el padre ve "El profesor las revisará" (sin PDF). En admin.html, "✅ Aprobar" y luego el padre ve su constancia (Compartir/Descargar PDF).
+- [ ] admin.html: "📄 PDF de revisión" baja un PDF con datos, fotos y respuestas de esa familia (sin cédula).
 - [ ] Cierre el navegador a mitad, vuelva a entrar con "Ya empecé. Quiero continuar" + cédula y retoma en su paso.
 - [ ] Con una cédula ya completada, vuelve a generar su constancia.
 - [ ] Botón flotante "Ayuda" abre WhatsApp con el número correcto.

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Panel del docente</title><link rel="stylesheet" href="style.css">
+<title>Panel del docente</title><link rel="stylesheet" href="style.css?v=6">
 <style>main{max-width:1100px}.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;background:#fff;font-size:18px}th,td{padding:10px;border-bottom:1px solid #b8c7cc;text-align:left;vertical-align:top}th{background:var(--pri);color:#fff}
 .b{display:inline-block;min-height:44px;margin:2px;padding:6px 12px;font:inherit;font-weight:700;color:var(--pri);background:#fff;border:2px solid var(--pri);border-radius:10px;cursor:pointer;text-decoration:none}
 .bar2{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.bar2 .btn{width:auto;margin:0}dialog{max-width:95vw;border-radius:14px}dialog img{max-width:100%;max-height:75vh}</style></head>
@@ -10,16 +10,63 @@
 <div class="bar2"><button class="btn" id="xl">Exportar a Excel</button><button class="btn sec" id="mn">Registrar manualmente</button><button class="btn sec" id="del">Eliminar fotos de cédula</button><button class="btn sec" id="out">Salir</button></div>
 <div class="tw"><table><thead><tr><th>Nombre</th><th>Estudiante</th><th>WhatsApp</th><th>Estado</th><th>Finalizó</th><th>Acciones</th></tr></thead><tbody id="tb"></tbody></table></div></div>
 <dialog id="dg"><img id="im" alt="Foto"><div id="tx" style="white-space:pre-wrap;font-size:18px"></div><br><button class="b" id="cl">Cerrar</button></dialog></main>
-<script src="config.js"></script><script src="app.js"></script>
+<script src="config.js?v=6"></script><script src="app.js?v=6"></script>
 <script>
 const C=CONFIG,$=s=>document.querySelector(s),U=C.SUPABASE_URL,TOTAL=26;let tok,rows=[];
 const H=(j)=>Object.assign({apikey:C.SUPABASE_KEY,Authorization:'Bearer '+tok},j?{'Content-Type':'application/json'}:{});
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fecha=d=>d?new Date(d).toLocaleString('es-PA'):'';
 const ev=r=>[r.foto_act1_path,r.foto_act2_path,r.foto_familia_path,r.foto_frasco_path].filter(Boolean).length;
-const est=r=>r.completado_en?'Completó':r.paso_actual>=3?'En progreso':'Pendiente';
+const est=r=>r.aprobado_en?'✔ Aprobado':r.completado_en?'Completó (falta revisar)':r.paso_actual>=3?'En progreso':'Pendiente';
 const norm=v=>v.toUpperCase().replace(/[\s–—_]+/g,'-').replace(/-+/g,'-');
 const RX=/^(PE|E|N|[0-9]{1,2}(AV|PI)?)-[0-9]{1,4}-[0-9]{1,6}$/;
+
+// ---------- PDF de revisión para el docente ----------
+const lat=t=>String(t==null?'':t).replace(/[^\u0020-\u00FF\u2018-\u201D\u2026\n]/g,'');
+async function imgData(p){
+  const r=await fetch(U+'/storage/v1/object/sign/evidencias/'+p,{method:'POST',headers:H(1),body:JSON.stringify({expiresIn:60})});if(!r.ok)throw 0;
+  const j=await r.json(),b=await (await fetch(U+'/storage/v1'+j.signedURL)).blob();
+  const d=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=no;f.readAsDataURL(b)});
+  const dim=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok([i.width,i.height]);i.onerror=no;i.src=d});
+  return{d:d,w:dim[0],h:dim[1]}
+}
+async function crearPDFRevision(x){
+  await cargar('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const p=new window.jspdf.jsPDF({unit:'mm',format:'letter'}),W=215.9,PH=279.4,M=15;
+  const txt=(t,y,o)=>{const L=p.splitTextToSize(lat(t),W-2*M);p.text(L,M,y);return y+L.length*(o||6)};
+  p.setTextColor(11,85,99);p.setFont('helvetica','bold');p.setFontSize(20);
+  p.text('Revisión del taller "Gracias por existir"',M,M+8);
+  p.setTextColor(18,48,59);p.setFontSize(13);let y=M+20;
+  const fila=(a,b)=>{p.setFont('helvetica','bold');p.text(a,M,y);p.setFont('helvetica','normal');p.text(p.splitTextToSize(lat(b),W-2*M-48),M+48,y);y+=8};
+  fila('Padre / acudiente:',x.nombre+' '+x.apellido);
+  fila('Estudiante:',x.estudiante_nombre);
+  fila('Grupo:','9.º C');
+  fila('WhatsApp:',x.whatsapp);
+  fila('Código:',x.codigo_constancia);
+  fila('Finalizó:',x.completado_en?fecha(x.completado_en):'Todavía no ha terminado');
+  fila('Estado:',x.aprobado_en?'Aprobado el '+fecha(x.aprobado_en):(x.completado_en?'Pendiente de revisión':'En progreso'));
+  fila('Evidencias:',ev(x)+' de 4 fotos');
+  y+=6;p.setFont('helvetica','bold');p.setFontSize(15);p.text('Lista de revisión',M,y);y+=10;
+  p.setFont('helvetica','normal');p.setFontSize(13);
+  ['[   ] Foto en familia: se ve el cuerpo completo de padres e hijos, trabajando juntos.','[   ] Actividad 1: foto y frase de gracias.','[   ] Actividad 2: foto y frase "Gracias por...".','[   ] Frasco de la gratitud: foto y fecha en que lo abrirán.'].forEach(t=>{y=txt(t,y,7)+2});
+  y+=6;p.setFontSize(11);p.setTextColor(90,110,118);
+  txt('Este documento no incluye la cédula ni su foto. Puede verlas en el panel con el botón "Ver cédula".',y,5);
+  const S2=[['Foto en familia',x.foto_familia_path,null,true],['Actividad 1: La palabra mágica',x.foto_act1_path,x.texto_act1],['Actividad 2: Gracias por existir',x.foto_act2_path,x.texto_act2],['Compromiso: El frasco de la gratitud',x.foto_frasco_path,x.texto_frasco]];
+  for(const s of S2){
+    p.addPage();y=M+6;p.setTextColor(11,85,99);p.setFont('helvetica','bold');p.setFontSize(17);p.text(s[0],M,y);y+=8;
+    p.setTextColor(18,48,59);
+    if(s[1]){
+      try{const im=await imgData(s[1]),mw=W-2*M,mh=165;let w=mw,h=w*im.h/im.w;if(h>mh){h=mh;w=h*im.w/im.h}
+        p.addImage(im.d,'JPEG',M+(mw-w)/2,y,w,h);y+=h+8}
+      catch(e){p.setFont('helvetica','normal');p.setFontSize(12);p.setTextColor(179,38,30);p.text('No se pudo cargar la foto.',M,y);p.setTextColor(18,48,59);y+=10}
+    }else{p.setFont('helvetica','normal');p.setFontSize(13);p.setTextColor(179,38,30);p.text('Sin foto.',M,y);p.setTextColor(18,48,59);y+=10}
+    if(s[2]){p.setFont('helvetica','bold');p.setFontSize(12);p.text('Respuesta de la familia:',M,y);y+=6;p.setFont('helvetica','normal');p.setFontSize(13);y=txt(s[2],y,6)+4}
+    if(s[3]){p.setFont('helvetica','normal');p.setFontSize(13);y+=2;p.text('[   ] Se ve el cuerpo completo (de pies a cabeza).',M,y);y+=8;p.text('[   ] Se ve a padres e hijos trabajando juntos.',M,y)}
+  }
+  const n=p.getNumberOfPages();
+  for(let i=1;i<=n;i++){p.setPage(i);p.setFont('helvetica','normal');p.setFontSize(10);p.setTextColor(90,110,118);p.text('Código '+x.codigo_constancia+'  -  Página '+i+' de '+n,W/2,PH-8,{align:'center'})}
+  return p.output('blob');
+}
 $('#ent').onclick=async()=>{$('#lm').textContent='';
   const r=await fetch(U+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:C.SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:$('#em').value.trim(),password:$('#pw').value})});
   if(!r.ok){$('#lm').textContent='Correo o contraseña incorrectos.';return}
@@ -28,19 +75,30 @@ $('#out').onclick=()=>location.reload();
 async function cargarTabla(){
   const r=await fetch(U+'/rest/v1/registros?select=*&order=creado_en.desc',{headers:H()});
   if(!r.ok){$('#pm').textContent='No se pudieron cargar los registros.';return}
-  rows=await r.json();$('#cont').textContent=rows.filter(x=>x.completado_en).length+' de '+TOTAL+' completaron';
+  rows=await r.json();$('#cont').textContent=rows.filter(x=>x.completado_en).length+' de '+TOTAL+' completaron · '+rows.filter(x=>x.aprobado_en).length+' aprobados';
   $('#tb').innerHTML=rows.map((x,i)=>`<tr><td>${esc(x.nombre+' '+x.apellido)}</td><td>${esc(x.estudiante_nombre)}</td>
   <td>${esc(x.whatsapp)} <a class="b" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp a ${esc(x.nombre)}" href="https://wa.me/${x.whatsapp.replace(/\D/g,'')}">💬</a></td>
-  <td>${est(x)}<br><small>Evidencias: ${ev(x)}/4</small></td><td>${fecha(x.completado_en)}</td><td>${x.foto_cedula_path?`<button class="b" data-f="c" data-i="${i}">Ver cédula</button>`:(x.foto_cedula_eliminada?'<small>Foto eliminada</small>':'')}
+  <td>${est(x)}<br><small>Evidencias: ${ev(x)}/4</small></td><td>${fecha(x.completado_en)}</td><td><button class="b" data-f="rev" data-i="${i}">📄 PDF de revisión</button>${x.completado_en?(x.aprobado_en?`<button class="b" data-f="noapr" data-i="${i}">Quitar aprobación</button>`:`<button class="b" data-f="apr" data-i="${i}">✅ Aprobar</button>`):''}${x.foto_cedula_path?`<button class="b" data-f="c" data-i="${i}">Ver cédula</button>`:(x.foto_cedula_eliminada?'<small>Foto eliminada</small>':'')}
   ${x.foto_familia_path?`<button class="b" data-f="f" data-i="${i}">Ver foto familia</button>`:''}<button class="b" data-f="rep" data-i="${i}">${x.foto_familia_path?'Pedir repetir foto':'Pedir foto en familia'}</button>${x.foto_act1_path?`<button class="b" data-f="a1" data-i="${i}">Ver Actividad 1</button>`:''}${x.foto_act2_path?`<button class="b" data-f="a2" data-i="${i}">Ver Actividad 2</button>`:''}${x.foto_frasco_path?`<button class="b" data-f="fr" data-i="${i}">Ver frasco</button>`:''}${(x.texto_act1||x.texto_act2||x.texto_frasco)?`<button class="b" data-f="t" data-i="${i}">Ver respuestas</button>`:''}${x.completado_en?`<button class="b" data-f="p" data-i="${i}">Reimprimir constancia</button>`:''}</td></tr>`).join('')}
 $('#tb').onclick=async e=>{const b=e.target.closest('[data-f]');if(!b)return;const x=rows[b.dataset.i],k=b.dataset.f;$('#pm').textContent='';
   try{if(k==='rep'){
     if(!confirm('¿Pedir a '+x.nombre+' '+x.apellido+' que repita la foto en familia? Volverá a ese paso y su constancia quedará pendiente hasta que la suba de nuevo.'))return;
-    const r=await fetch(U+'/rest/v1/registros?id=eq.'+x.id,{method:'PATCH',headers:Object.assign(H(1),{Prefer:'return=minimal'}),body:JSON.stringify({paso_actual:4,completado_en:null,foto_familia_path:null})});
+    const r=await fetch(U+'/rest/v1/registros?id=eq.'+x.id,{method:'PATCH',headers:Object.assign(H(1),{Prefer:'return=minimal'}),body:JSON.stringify({paso_actual:4,completado_en:null,aprobado_en:null,foto_familia_path:null})});
     if(!r.ok)throw 0;
     $('#pm').textContent='Listo. Avise al padre por WhatsApp (se abrió el mensaje).';
     window.open('https://wa.me/'+x.whatsapp.replace(/\D/g,'')+'?text='+encodeURIComponent('Hola, soy el profesor. La foto en familia del taller Gracias por existir debe mostrar el cuerpo completo de padres e hijos trabajando juntos. Por favor entre de nuevo a la página, toque "Ya empecé. Quiero continuar", escriba su cédula y repita la foto. Gracias.'),'_blank');
     cargarTabla();return}
+    if(k==='apr'||k==='noapr'){
+      const ok=k==='apr';
+      if(!confirm(ok?'¿Aprobar el trabajo de '+x.nombre+' '+x.apellido+'? Podrá descargar su constancia.':'¿Quitar la aprobación de '+x.nombre+' '+x.apellido+'? Ya no podrá ver su constancia.'))return;
+      const r=await fetch(U+'/rest/v1/registros?id=eq.'+x.id,{method:'PATCH',headers:Object.assign(H(1),{Prefer:'return=minimal'}),body:JSON.stringify({aprobado_en:ok?new Date().toISOString():null})});
+      if(!r.ok)throw 0;
+      $('#pm').textContent=ok?'Aprobado. Avise al padre por WhatsApp (botón 💬) para que descargue su constancia.':'Aprobación retirada.';
+      cargarTabla();return}
+    if(k==='rev'){
+      $('#pm').textContent='Preparando el PDF de revisión… puede tardar unos segundos.';
+      const bl=await crearPDFRevision(x);const l=document.createElement('a');l.href=URL.createObjectURL(bl);l.download='Revision-'+x.codigo_constancia+'.pdf';l.click();
+      $('#pm').textContent='PDF de revisión listo.';return}
     if(k==='t'){$('#im').hidden=true;$('#tx').textContent='Actividad 1: '+(x.texto_act1||'—')+'\n\nActividad 2: '+(x.texto_act2||'—')+'\n\nFrasco: '+(x.texto_frasco||'—');$('#dg').showModal();return}
     $('#im').hidden=false;$('#tx').textContent='';
     if(k==='p'){const bl=await crearPDF({nombre:x.nombre,apellido:x.apellido,estudiante:x.estudiante_nombre,completado_en:x.completado_en,codigo:x.codigo_constancia});const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='Constancia-'+x.codigo_constancia+'.pdf';a.click();return}
@@ -50,13 +108,13 @@ $('#tb').onclick=async e=>{const b=e.target.closest('[data-f]');if(!b)return;con
   catch(z){$('#pm').textContent='No se pudo abrir. Intente de nuevo.'}};
 $('#cl').onclick=()=>{$('#im').removeAttribute('src');$('#dg').close()};
 $('#xl').onclick=async()=>{await cargar('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
-  const d=rows.map(x=>({Nombre:x.nombre,Apellido:x.apellido,WhatsApp:x.whatsapp,Cédula:x.cedula,Estudiante:x.estudiante_nombre,'Cédula del estudiante':x.estudiante_cedula||('Nac. '+x.estudiante_dato_alterno),'Fecha de finalización':fecha(x.completado_en),'Código de constancia':x.codigo_constancia,'Evidencias (de 4)':ev(x),'Respuesta Act. 1':x.texto_act1||'','Respuesta Act. 2':x.texto_act2||'','Respuesta frasco':x.texto_frasco||''}));
+  const d=rows.map(x=>({Nombre:x.nombre,Apellido:x.apellido,WhatsApp:x.whatsapp,Cédula:x.cedula,Estudiante:x.estudiante_nombre,'Cédula del estudiante':x.estudiante_cedula||('Nac. '+x.estudiante_dato_alterno),'Fecha de finalización':fecha(x.completado_en),'Código de constancia':x.codigo_constancia,'Aprobado el':fecha(x.aprobado_en),'Evidencias (de 4)':ev(x),'Respuesta Act. 1':x.texto_act1||'','Respuesta Act. 2':x.texto_act2||'','Respuesta frasco':x.texto_frasco||''}));
   const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(d),'Registros');XLSX.writeFile(w,'registros-gracias-por-existir.xlsx')};
 $('#mn').onclick=async()=>{const nom=prompt('Nombre del padre/acudiente:');if(!nom)return;const ape=prompt('Apellido:');if(!ape)return;
   let w=(prompt('WhatsApp (8 dígitos):')||'').replace(/\D/g,'');if(w.length===11)w=w.slice(3);const c=norm(prompt('Cédula (ej. 8-123-456):')||'');
   const es=prompt('Nombre del estudiante:');const ec=norm(prompt('Cédula del estudiante (deje vacío si no tiene):')||'');let al=null;if(!ec)al=prompt('Fecha de nacimiento del estudiante (AAAA-MM-DD):');
   if(w.length!==8||!RX.test(c)||!es||(ec?!RX.test(ec):!al)){$('#pm').textContent='Datos incompletos o con formato incorrecto. No se guardó.';return}
-  const r=await fetch(U+'/rest/v1/registros',{method:'POST',headers:Object.assign(H(1),{Prefer:'return=minimal'}),body:JSON.stringify({nombre:nom.trim(),apellido:ape.trim(),whatsapp:'+507'+w,cedula:c,estudiante_nombre:es.trim(),estudiante_cedula:ec||null,estudiante_sin_cedula:!ec,estudiante_dato_alterno:al,consentimiento:true,paso_actual:6,completado_en:new Date().toISOString()})});
+  const r=await fetch(U+'/rest/v1/registros',{method:'POST',headers:Object.assign(H(1),{Prefer:'return=minimal'}),body:JSON.stringify({nombre:nom.trim(),apellido:ape.trim(),whatsapp:'+507'+w,cedula:c,estudiante_nombre:es.trim(),estudiante_cedula:ec||null,estudiante_sin_cedula:!ec,estudiante_dato_alterno:al,consentimiento:true,paso_actual:6,completado_en:new Date().toISOString(),aprobado_en:new Date().toISOString()})});
   $('#pm').textContent=r.ok?'Registro guardado.':'No se pudo guardar (¿la cédula ya existe?).';if(r.ok)cargarTabla()};
 $('#del').onclick=async()=>{const ps=rows.map(x=>x.foto_cedula_path).filter(Boolean);if(!ps.length){$('#pm').textContent='No hay fotos de cédula para eliminar.';return}
   if(!confirm('¿Eliminar '+ps.length+' fotos de cédula? Esta acción NO se puede deshacer.'))return;

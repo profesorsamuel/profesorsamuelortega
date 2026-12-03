@@ -238,6 +238,7 @@ function compromiso(){
 async function constancia(){
   pantalla(6,'<h1>Preparando su constancia…</h1><p>Un momento, por favor.</p>');
   try{
+    const ap=await rpc('consultar_aprobacion',{p_cedula:S.ced});if(!ap||!ap.aprobado)return revision();
     const blob=await crearPDF(S),file=new File([blob],'Constancia-'+S.codigo+'.pdf',{type:'application/pdf'});
     const share=!!(navigator.canShare&&navigator.canShare({files:[file]}));
     pantalla(6,`<div class="hero" aria-hidden="true">🎉</div><h1 class="c">¡Felicidades, ${esc(S.nombre)}!</h1><div class="card"><p>Usted completó el taller. Gracias por existir, gracias por estar. Su código es <b>${esc(S.codigo)}</b>.</p>${share?'':'<p><b>Descargue el PDF y envíelo desde WhatsApp con el clip de adjuntar.</b></p>'}</div>
@@ -245,6 +246,15 @@ async function constancia(){
     $('#dl').href=URL.createObjectURL(blob);
     if(share)$('#sh').onclick=()=>navigator.share({files:[file],title:'Mi constancia'}).catch(()=>{});
   }catch(e){pantalla(6,'<h1>No pudimos crear el PDF</h1><div class="card"><p>Revise su internet e intente de nuevo.</p></div><button class="btn" id="re">Intentar de nuevo</button>');$('#re').onclick=constancia}
+}
+
+// ---------- 6b. En revisión (la constancia sale cuando el profesor aprueba) ----------
+function revision(){
+  pantalla(6,`<div class="hero" aria-hidden="true">📋</div><h1 class="c">¡Gracias, ${esc(S.nombre)}!</h1><div class="card"><p>Usted terminó todas las actividades. <b>El profesor las revisará</b> y, cuando las apruebe, podrá descargar aquí su constancia.</p><p>Su código es <b>${esc(S.codigo)}</b>.</p><p>Para ver si ya fue aprobada, abra esta página, toque <b>"Ya empecé. Quiero continuar"</b> y escriba su cédula.</p></div><div class="msg" id="msg"></div><button class="btn" id="rv">Ver si ya fue aprobada</button>`);
+  $('#rv').onclick=async()=>{const b=$('#rv');b.disabled=true;b.textContent='Revisando…';
+    try{const a=await rpc('consultar_aprobacion',{p_cedula:S.ced});
+      if(a&&a.aprobado)constancia();else{falla('Todavía está en revisión. Vuelva a intentarlo más tarde.');b.disabled=false;b.textContent='Ver si ya fue aprobada'}}
+    catch(e){falla();b.disabled=false;b.textContent='Ver si ya fue aprobada'}};
 }
 bienvenida();
 })();
