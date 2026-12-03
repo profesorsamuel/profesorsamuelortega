@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel del docente</title><link rel="stylesheet" href="style.css">
+<style>main{max-width:1100px}.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;background:#fff;font-size:18px}th,td{padding:10px;border-bottom:1px solid #b8c7cc;text-align:left;vertical-align:top}th{background:var(--pri);color:#fff}
+.b{display:inline-block;min-height:44px;margin:2px;padding:6px 12px;font:inherit;font-weight:700;color:var(--pri);background:#fff;border:2px solid var(--pri);border-radius:10px;cursor:pointer;text-decoration:none}
+.bar2{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.bar2 .btn{width:auto;margin:0}dialog{max-width:95vw;border-radius:14px}dialog img{max-width:100%;max-height:75vh}</style></head>
+<body><header>Panel del docente – Gracias por existir</header><main>
+<div id="login" class="card"><h1>Ingresar</h1><label for="em">Correo</label><input id="em" type="text" autocomplete="username"><label for="pw">Contraseña</label><input id="pw" type="password" autocomplete="current-password" style="width:100%;min-height:56px;font:inherit;padding:10px 14px;border:2px solid #4f6e79;border-radius:12px"><div class="msg" id="lm"></div><button class="btn" id="ent">Entrar</button></div>
+<div id="panel" hidden><h1 id="cont"></h1><div class="msg" id="pm"></div>
+<div class="bar2"><button class="btn" id="xl">Exportar a Excel</button><button class="btn sec" id="mn">Registrar manualmente</button><button class="btn sec" id="del">Eliminar fotos de cédula</button><button class="btn sec" id="out">Salir</button></div>
+<div class="tw"><table><thead><tr><th>Nombre</th><th>Estudiante</th><th>WhatsApp</th><th>Estado</th><th>Finalizó</th><th>Acciones</th></tr></thead><tbody id="tb"></tbody></table></div></div>
+<dialog id="dg"><img id="im" alt="Foto"><br><button class="b" id="cl">Cerrar</button></dialog></main>
+<script src="config.js"></script><script src="app.js"></script>
+<script>
+const C=CONFIG,$=s=>document.querySelector(s),U=C.SUPABASE_URL,TOTAL=26;let tok,rows=[];
+const H=(j)=>Object.assign({apikey:C.SUPABASE_KEY,Authorization:'Bearer '+tok},j?{'Content-Type':'application/json'}:{});
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fecha=d=>d?new Date(d).toLocaleString('es-PA'):'';
+const est=r=>r.completado_en?'Completó':r.paso_actual>=3?'En progreso':'Pendiente';
+const norm=v=>v.toUpperCase().replace(/[\s–—_]+/g,'-').replace(/-+/g,'-');
+const RX=/^(PE|E|N|[0-9]{1,2}(AV|PI)?)-[0-9]{1,4}-[0-9]{1,6}$/;
+$('#ent').onclick=async()=>{$('#lm').textContent='';
+  const r=await fetch(U+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:C.SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:$('#em').value.trim(),password:$('#pw').value})});
+  if(!r.ok){$('#lm').textContent='Correo o contraseña incorrectos.';return}
+  tok=(await r.json()).access_token;$('#login').hidden=true;$('#panel').hidden=false;cargarTabla()};
+$('#out').onclick=()=>location.reload();
+async function cargarTabla(){
+  const r=await fetch(U+'/rest/v1/registros?select=*&order=creado_en.desc',{headers:H()});
+  if(!r.ok){$('#pm').textContent='No se pudieron cargar los registros.';return}
+  rows=await r.json();$('#cont').textContent=rows.filter(x=>x.completado_en).length+' de '+TOTAL+' completaron';
+  $('#tb').innerHTML=rows.map((x,i)=>`<tr><td>${esc(x.nombre+' '+x.apellido)}</td><td>${esc(x.estudiante_nombre)}</td>
+  <td>${esc(x.whatsapp)} <a class="b" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp a ${esc(x.nombre)}" href="https://wa.me/${x.whatsapp.replace(/\D/g,'')}">💬</a></td>
+  <td>${est(x)}</td><td>${fecha(x.completado_en)}</td><td>${x.foto_cedula_path?`<button class="b" data-f="c" data-i="${i}">Ver cédula</button>`:(x.foto_cedula_eliminada?'<small>Foto eliminada</small>':'')}
+  ${x.foto_familia_path?`<button class="b" data-f="f" data-i="${i}">Ver foto familia</button>`:''}${x.completado_en?`<button class="b" data-f="p" data-i="${i}">Reimprimir constancia</button>`:''}</td></tr>`).join('')}
+$('#tb').onclick=async e=>{const b=e.target.closest('[data-f]');if(!b)return;const x=rows[b.dataset.i],k=b.dataset.f;$('#pm').textContent='';
+  try{if(k==='p'){const bl=await crearPDF({nombre:x.nombre,apellido:x.apellido,estudiante:x.estudiante_nombre,completado_en:x.completado_en,codigo:x.codigo_constancia});const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='Constancia-'+x.codigo_constancia+'.pdf';a.click();return}
+    const p=k==='c'?x.foto_cedula_path:x.foto_familia_path;
+    const r=await fetch(U+'/storage/v1/object/sign/evidencias/'+p,{method:'POST',headers:H(1),body:JSON.stringify({expiresIn:60})});
+    if(!r.ok)throw 0;const j=await r.json();$('#im').src=U+'/storage/v1'+j.signedURL;$('#dg').showModal()}
+  catch(z){$('#pm').textContent='No se pudo abrir. Intente de nuevo.'}};
+$('#cl').onclick=()=>{$('#im').removeAttribute('src');$('#dg').close()};
+$('#xl').onclick=async()=>{await cargar('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+  const d=rows.map(x=>({Nombre:x.nombre,Apellido:x.apellido,WhatsApp:x.whatsapp,Cédula:x.cedula,Estudiante:x.estudiante_nombre,'Cédula del estudiante':x.estudiante_cedula||('Nac. '+x.estudiante_dato_alterno),'Fecha de finalización':fecha(x.completado_en),'Código de constancia':x.codigo_constancia}));
+  const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(d),'Registros');XLSX.writeFile(w,'registros-gracias-por-existir.xlsx')};
+$('#mn').onclick=async()=>{const nom=prompt('Nombre del padre/acudiente:');if(!nom)return;const ape=prompt('Apellido:');if(!ape)return;
+  let w=(prompt('WhatsApp (8 dígitos):')||'').replace(/\D/g,'');if(w.length===11)w=w.slice(3);const c=norm(prompt('Cédula (ej. 8-123-456):')||'');
+  const es=prompt('Nombre del estudiante:');const ec=norm(prompt('Cédula del estudiante (deje vacío si no tiene):')||'');let al=null;if(!ec)al=prompt('Fecha de nacimiento del estudiante (AAAA-MM-DD):');
+  if(w.length!==8||!RX.test(c)||!es||(ec?!RX.test(ec):!al)){$('#pm').textContent='Datos incompletos o con formato incorrecto. No se guardó.';return}
+  const r=await fetch(U+'/rest/v1/registros',{method:'POST',headers:Object.assign(H(1),{Prefer:'return=minimal'}),body:JSON.stringify({nombre:nom.trim(),apellido:ape.trim(),whatsapp:'+507'+w,cedula:c,estudiante_nombre:es.trim(),estudiante_cedula:ec||null,estudiante_sin_cedula:!ec,estudiante_dato_alterno:al,consentimiento:true,paso_actual:6,completado_en:new Date().toISOString()})});
+  $('#pm').textContent=r.ok?'Registro guardado.':'No se pudo guardar (¿la cédula ya existe?).';if(r.ok)cargarTabla()};
+$('#del').onclick=async()=>{const ps=rows.map(x=>x.foto_cedula_path).filter(Boolean);if(!ps.length){$('#pm').textContent='No hay fotos de cédula para eliminar.';return}
+  if(!confirm('¿Eliminar '+ps.length+' fotos de cédula? Esta acción NO se puede deshacer.'))return;
+  const a=await fetch(U+'/storage/v1/object/evidencias',{method:'DELETE',headers:H(1),body:JSON.stringify({prefixes:ps})});
+  if(!a.ok){$('#pm').textContent='No se pudieron borrar los archivos.';return}
+  await fetch(U+'/rest/v1/registros?foto_cedula_path=not.is.null',{method:'PATCH',headers:Object.assign(H(1),{Prefer:'return=minimal'}),body:JSON.stringify({foto_cedula_path:null,foto_cedula_eliminada:true})});
+  $('#pm').textContent='Fotos de cédula eliminadas.';cargarTabla()};
+</script></body></html>

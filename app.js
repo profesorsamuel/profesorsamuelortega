@@ -1,0 +1,174 @@
+(function(){
+const C=window.CONFIG,$=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const AH={apikey:C.SUPABASE_KEY,Authorization:'Bearer '+C.SUPABASE_KEY};
+const _c={};
+window.cargar=u=>_c[u]||(_c[u]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.appendChild(s)}));
+const uuid=()=>([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
+async function rpc(n,b){const r=await fetch(C.SUPABASE_URL+'/rest/v1/rpc/'+n,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},AH),body:JSON.stringify(b)});if(!r.ok)throw new Error(await r.text());return r.json()}
+async function subir(blob){const p=uuid()+'.jpg';const r=await fetch(C.SUPABASE_URL+'/storage/v1/object/evidencias/'+p,{method:'POST',headers:Object.assign({'Content-Type':'image/jpeg'},AH),body:blob});if(!r.ok)throw new Error('subida');return p}
+const comprimir=f=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(i.src);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.7)};i.onerror=no;i.src=URL.createObjectURL(f)});
+
+// ---------- PDF (también lo usa admin.html) ----------
+window.crearPDF=async function(d){
+  await cargar('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const p=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'letter'}),W=279.4,H=215.9;
+  p.setDrawColor(11,85,99);p.setLineWidth(2);p.rect(8,8,W-16,H-16);
+  p.setDrawColor(245,179,53);p.setLineWidth(.6);p.rect(12,12,W-24,H-24);
+  if(C.LOGO)try{p.addImage(C.LOGO,'PNG',20,20,28,28)}catch(e){}
+  if(C.SELLO)try{p.addImage(C.SELLO,'PNG',W-56,H-66,34,34)}catch(e){}
+  p.setTextColor(18,48,59);p.setFont('helvetica','bold');p.setFontSize(17);
+  p.text('C.E.B.G. El Jiral  -  Escuela para Padres',W/2,34,{align:'center'});
+  p.setFontSize(38);p.text('CONSTANCIA',W/2,60,{align:'center'});
+  let f;try{f=new Date(d.completado_en).toLocaleString('es-PA',{dateStyle:'long',timeStyle:'short'})}catch(e){f=new Date(d.completado_en).toLocaleString()}
+  p.setFont('helvetica','normal');p.setFontSize(16);
+  const t='Se hace constar que '+d.nombre+' '+d.apellido+', acudiente del estudiante '+d.estudiante+' del grupo 9.º C, completó el taller "Gracias por existir: La gratitud como hábito familiar" de la Dirección Nacional de Educación Comunitaria y Padres de Familia (MEDUCA), el '+f+'.';
+  p.text(p.splitTextToSize(t,W-70),W/2,88,{align:'center',lineHeightFactor:1.6});
+  p.line(W/2-50,163,W/2+50,163);p.setFont('helvetica','bold');p.setFontSize(14);
+  p.text('Prof. Samuel Ortega',W/2,171,{align:'center'});p.setFont('helvetica','normal');
+  p.text('Consejero de 9.º C',W/2,178,{align:'center'});
+  p.setFontSize(12);p.text('Código: '+d.codigo,22,H-20);
+  return p.output('blob');
+};
+
+if(!$('#app'))return;
+
+// ---------- Contenido del taller ----------
+const R=[
+['Mensaje del Ministro',`<p>"Queridas familias panameñas, este diciembre les invito a compartir en casa el taller Gracias por existir. Dediquen un momento a decirles a sus hijas e hijos qué admiran de ellos y a agradecerse entre todos por esos pequeños gestos que hacen más bonita la vida en familia. Gracias por el cariño con que los acompañan cada día."</p><p><b>Su Excelencia Ventura Vega Osorio</b><br>Ministro de Educación</p>`],
+['Objetivo',`<p>Fomentar la gratitud como valor y hábito familiar para fortalecer los vínculos afectivos, la autoestima de los hijos y la convivencia en el hogar. La actividad invita a reconocer lo que cada persona aporta y a valorar las experiencias que comparten en familia.</p>`],
+['Reflexión inicial (para leer en voz alta)',`<p>Diciembre nos invita a compartir. El tiempo, los cuidados y el apoyo de quienes tenemos cerca son regalos que podemos reconocer con palabras y gestos. Cuando expresamos cuánto significan para nosotros, crecen el cariño, la confianza y la cercanía en el hogar. Hoy tendremos la oportunidad de decirnos algo sencillo y valioso: Gracias por existir.</p>`],
+['Actividad 1: La palabra mágica (15 min)',`<p><b>Gracias escondidas.</b> Tengan a mano pequeñas tiras de papel y lápices o marcadores.</p><ol><li>Busquen un lugar cómodo. Pregunten a sus hijos: ¿Cuál es la palabra mágica que puede hacer sonreír a una persona? Escuchen sus ideas y lleguen juntos a la palabra gracias.</li><li>Expliquen que agradecer es reconocer algo bueno que recibimos y expresárselo a quien lo hizo posible. Recuerden un gesto de esta semana por el que hoy quieran dar las gracias.</li><li>Por turnos, miren a la persona, si les resulta cómodo, y agradézcanle un gesto concreto, como preparar la comida, ayudar con una tarea, escuchar o acompañar. También pueden escribirlo o dibujarlo.</li></ol>`],
+['Preguntas para conversar (10 min)',`<ul><li>¿Cómo te sentiste al dar y al recibir las gracias?</li><li>¿Qué nos ayudaría a recordar dar las gracias a las personas que tenemos cerca?</li><li>¿Qué gesto de alguien de tu familia valoras y te gustaría reconocer hoy?</li></ul><p>Den tiempo para responder, escuchen con atención e inviten a participar a quienes lo deseen.</p><h2>Cierre de la actividad</h2><p>Agradecer nos ayuda a valorar a las personas y los pequeños gestos que hacen más bonita nuestra vida familiar. Cualquier día es bueno para dar las gracias. Cuando expresamos lo que valoramos, ayudamos a que cada integrante se sienta visto, querido y apreciado.</p>`],
+['Actividad 2: Gracias por existir (15 min)',`<p><b>Propósito:</b> expresar gratitud con cariño, reconocer las cualidades y los aportes de cada persona, fortalecer la autoestima y afianzar los vínculos afectivos.</p><p><b>Materiales:</b> hojas blancas o de colores, papelitos, lápices o marcadores y cinta adhesiva.</p><ol><li>Entregue una hoja a cada integrante para que escriba su nombre y se la pase a otra persona de la familia.</li><li>Quien recibe la hoja escribe una cualidad que valora y un gesto concreto que agradece. Puede empezar con "Gracias por…". Pasen las hojas de mano en mano hasta que cada una regrese a su dueño. Si son pocos, pueden intercambiarlas por turnos.</li><li>Cada persona puede leer sus mensajes en silencio y, si lo desea, contar cuál le hizo sentirse más valorada. Para cerrar, el padre, la madre o el acudiente llama a cada hijo o hija por su nombre y le dice: "Gracias por existir. Me alegra compartir mi vida contigo." Luego menciona una cualidad que aprecia o un momento que disfruta a su lado.</li></ol><p>Cada quien participa a su manera: los niños más pequeños pueden dibujar o dictar sus mensajes a un adulto. Los adolescentes que se sientan más cómodos escribiendo pueden compartir sus palabras por escrito.</p>`],
+['Reflexión (10 min)',`<ul><li>¿Cómo nos sentimos al escuchar o leer lo que nuestra familia valora de nosotros?</li><li>¿Qué podemos hacer para expresar agradecimiento con más frecuencia en casa?</li><li>¿A quién fuera de nuestra familia podríamos agradecer por su apoyo durante este año?</li></ul><p>Para empezar a escribir: "Algo que valoro de ti es…" "Gracias por…"</p>`]
+];
+const G=`<ol><li>Coloquen un frasco o una caja en un lugar visible de la casa.</li><li>Cada noche, cada integrante escribe o dibuja en un papelito algo que agradece de ese día y lo guarda en el frasco.</li><li>Acuerden cuándo abrirán el frasco para leer juntos los mensajes. Puede ser en Nochebuena o el 31 de diciembre.</li></ol><p><b>La gratitud nos ayuda a mirar con aprecio lo que vivimos en familia. Sentirse valorados les da confianza a nuestros hijos, y aprender a agradecer les ayuda a ser generosos. Este diciembre, encuentren cada día una ocasión para decirse: Gracias por existir. ¡Feliz Navidad y próspero Año Nuevo!</b></p><p>Si desean, publiquen una foto en Instagram con #escuelaparapadres y #graciasporexistir.</p>`;
+
+// ---------- Utilidades de pantalla ----------
+const S={};let T;
+const RX=/^(PE|E|N|[0-9]{1,2}(AV|PI)?)-[0-9]{1,4}-[0-9]{1,6}$/;
+const normCed=v=>v.toUpperCase().replace(/[\s–—_]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
+$('#ayuda').href='https://wa.me/'+C.WHATSAPP_AYUDA+'?text='+encodeURIComponent('Hola, necesito ayuda con el taller Gracias por existir');
+function pantalla(n,h){clearTimeout(T);if(window.speechSynthesis)speechSynthesis.cancel();
+  $('#progtxt').textContent='Paso '+n+' de 6';$('#progfill').style.width=(n/6*100)+'%';
+  $('#app').innerHTML=h;window.scrollTo(0,0);const e=$('#app h1');if(e){e.tabIndex=-1;e.focus()}}
+const MSG='No pudimos conectar. Revise su internet e intente de nuevo.';
+function falla(m){const e=$('#msg');if(e)e.textContent=m||MSG}
+async function avanzar(n,sig){try{await rpc('avanzar_paso',{p_cedula:S.ced,p_paso:n});sig()}catch(e){falla()}}
+
+// ---------- 1. Bienvenida ----------
+function bienvenida(){
+  pantalla(1,`<div class="hero" aria-hidden="true">🫙</div><h1 class="c">Gracias por existir – La gratitud como hábito familiar</h1>
+  <div class="card"><p>Taller para familias de 9.º C. Son 5 pasos sencillos:</p><ol><li>Escriba sus datos.</li><li>Lea el taller.</li><li>Haga la actividad en familia.</li><li>Reciba su constancia.</li></ol><p>Tome unos 15 minutos. Puede hacerlo del 2 al 4 de diciembre.</p></div>
+  <button class="btn" id="b1">Comenzar</button><button class="btn sec" id="b2">Ya empecé. Quiero continuar</button>`);
+  $('#b1').onclick=registro;$('#b2').onclick=reanudar;
+}
+function reanudar(){
+  pantalla(1,`<h1>Continuar donde me quedé</h1><div class="card"><label for="rc">Escriba su cédula</label><p class="ayuda-txt">Ejemplo: 8-123-456</p><input id="rc" type="text" autocomplete="off" value="${esc(localStorage.getItem('gpe_ced')||'')}"><p class="err" id="e-rc"></p></div><div class="msg" id="msg"></div><button class="btn" id="go">Continuar</button><button class="btn sec" id="at">Volver</button>`);
+  $('#at').onclick=bienvenida;
+  $('#go').onclick=async()=>{const c=normCed($('#rc').value);$('#e-rc').textContent='';
+    if(!RX.test(c)){$('#e-rc').textContent='Revise su cédula. Ejemplo: 8-123-456';return}
+    $('#go').disabled=true;try{if(!await entrar(c)){$('#e-rc').textContent='No encontramos esa cédula. Toque Volver y luego Comenzar.';$('#go').disabled=false}}catch(e){falla();$('#go').disabled=false}}
+}
+async function entrar(c){
+  const r=await rpc('consultar_progreso',{p_cedula:c});if(!r||!r.existe)return false;
+  Object.assign(S,{ced:c,nombre:r.nombre,apellido:r.apellido,estudiante:r.estudiante,codigo:r.codigo,completado_en:r.completado_en});
+  localStorage.setItem('gpe_ced',c);
+  if(r.completado_en)constancia();else if(r.paso>=5)compromiso();else if(r.paso===4)foto();else lectura(0);
+  return true;
+}
+
+// ---------- 2. Registro ----------
+function registro(){
+  let fced=null,sin=false;
+  pantalla(2,`<h1>Sus datos</h1><form id="f" novalidate>
+  <label for="nom">Nombre</label><input id="nom" type="text" autocomplete="given-name"><p class="err" id="e-nom"></p>
+  <label for="ape">Apellido</label><input id="ape" type="text" autocomplete="family-name"><p class="err" id="e-ape"></p>
+  <label for="wa">Número de WhatsApp</label><p class="ayuda-txt">Lo usaremos solo para contactarle si hace falta.</p><input id="wa" type="tel" inputmode="numeric" placeholder="6123 4567"><p class="err" id="e-wa"></p>
+  <label for="ced">Su cédula</label><p class="ayuda-txt">Ejemplo: 8-123-456. También puede ser E-8-123, PE-1-123 o N-12-123.</p><input id="ced" type="text" autocomplete="off"><p class="err" id="e-ced"></p>
+  <label for="fc">Foto de su cédula</label><p class="ayuda-txt">Ponga la cédula sobre una mesa, con buena luz. Que se vea completa y sin reflejos.</p>
+  <svg class="guia" viewBox="0 0 320 190" role="img" aria-label="Ejemplo: la cédula centrada dentro del marco"><rect width="320" height="190" rx="12" fill="#12303B"/><rect x="40" y="35" width="240" height="120" rx="10" fill="none" stroke="#F5B335" stroke-width="5" stroke-dasharray="14 8"/><rect x="58" y="55" width="50" height="62" rx="4" fill="#fff"/><rect x="124" y="58" width="130" height="10" rx="3" fill="#fff"/><rect x="124" y="80" width="100" height="10" rx="3" fill="#fff"/><rect x="124" y="102" width="115" height="10" rx="3" fill="#fff"/><text x="160" y="178" fill="#fff" font-size="15" text-anchor="middle">Centre la cédula en el marco</text></svg>
+  <div id="vista"></div><input class="vh" id="fc" type="file" accept="image/*" capture="environment"><label class="btn sec" for="fc" id="lfc">📷 Tomar foto de la cédula</label><p class="err" id="e-fc"></p>
+  <label for="est">Nombre del estudiante o acudido</label><input id="est" type="text" autocomplete="off"><p class="err" id="e-est"></p>
+  <div id="bc"><label for="ce">Cédula del estudiante</label><input id="ce" type="text" autocomplete="off"><p class="err" id="e-ce"></p><button type="button" class="btn sec" id="t1">El estudiante no tiene cédula</button></div>
+  <div id="bf" hidden><label for="fn">Fecha de nacimiento del estudiante</label><input id="fn" type="date"><p class="err" id="e-fn"></p><button type="button" class="btn sec" id="t2">Mejor escribir la cédula</button></div>
+  <label for="gr">Grupo</label><input id="gr" type="text" value="9.º C" readonly>
+  <label class="chk" for="chk"><input id="chk" type="checkbox"><span>Autorizo el uso de estos datos (incluida mi cédula y mi número de WhatsApp) únicamente para comprobar que realicé el taller. Solo el docente podrá verlos.</span></label><p class="err" id="e-chk"></p>
+  <div class="msg" id="msg"></div><button class="btn" type="submit" id="env">Continuar</button></form>`);
+  $('#fc').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#e-fc').textContent='';
+    try{fced=await comprimir(f);$('#vista').innerHTML='<img class="vista" alt="Foto de su cédula" src="'+URL.createObjectURL(fced)+'">';$('#lfc').textContent='🔄 Repetir foto'}catch(x){$('#e-fc').textContent='No pudimos leer la foto. Intente de nuevo.'}};
+  const tog=v=>{sin=v;$('#bc').hidden=v;$('#bf').hidden=!v};
+  $('#t1').onclick=()=>tog(true);$('#t2').onclick=()=>tog(false);
+  $('#f').onsubmit=async e=>{e.preventDefault();
+    document.querySelectorAll('.err').forEach(x=>x.textContent='');document.querySelectorAll('[aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'));
+    const err={},v=id=>$('#'+id).value.trim();
+    if(v('nom').length<2)err.nom='Escriba su nombre.';
+    if(v('ape').length<2)err.ape='Escriba su apellido.';
+    let w=v('wa').replace(/\D/g,'');if(w.length===11&&w.indexOf('507')===0)w=w.slice(3);
+    if(w.length!==8)err.wa='El número debe tener 8 dígitos. Ejemplo: 6123 4567';
+    const c=normCed(v('ced'));if(!RX.test(c))err.ced='Revise su cédula. Ejemplo: 8-123-456';
+    if(!fced)err.fc='Falta la foto de su cédula. Toque el botón para tomarla.';
+    if(v('est').length<3)err.est='Escriba el nombre del estudiante.';
+    let ce=null,alt=null;
+    if(sin){alt=v('fn');if(!alt)err.fn='Escriba la fecha de nacimiento.'}
+    else{ce=normCed(v('ce'));if(!RX.test(ce))err.ce='Revise la cédula del estudiante, o toque "El estudiante no tiene cédula".'}
+    if(!$('#chk').checked)err.chk='Para continuar, marque la casilla de autorización.';
+    const ks=Object.keys(err);
+    if(ks.length){ks.forEach(k=>{$('#e-'+k).textContent=err[k];const i=$('#'+k);if(i)i.setAttribute('aria-invalid','true')});const p=$('#e-'+ks[0]);p.scrollIntoView({block:'center'});return}
+    const b=$('#env');b.disabled=true;b.textContent='Guardando…';
+    try{const path=await subir(fced);
+      await rpc('guardar_registro',{p_nombre:v('nom'),p_apellido:v('ape'),p_whatsapp:'+507'+w,p_cedula:c,p_foto:path,p_est:v('est'),p_est_ced:ce,p_sin:sin,p_alt:alt,p_consent:true});
+      if(!await entrar(c))throw 0}
+    catch(x){b.disabled=false;b.textContent='Continuar';falla('No pudimos guardar sus datos. Revise su internet e intente de nuevo. Si sigue igual, toque Ayuda.')}};
+}
+
+// ---------- 3. Lectura ----------
+function lectura(i){
+  const x=R[i];
+  pantalla(3,`<p class="sub">Lectura ${i+1} de ${R.length}</p><h1>${x[0]}</h1><div class="card" id="txt">${x[1]}</div>
+  <button class="btn sec" id="oir">🔊 Escuchar</button><div class="msg" id="msg"></div><button class="btn" id="sig" disabled></button>`);
+  const b=$('#sig');let s=25;
+  (function tick(){if(s>0){b.textContent='Continuar (espere '+s+' s)';s--;T=setTimeout(tick,1000)}else{b.disabled=false;b.textContent='Continuar'}})();
+  const o=$('#oir');if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)o.hidden=true;
+  o.onclick=()=>{if(speechSynthesis.speaking){speechSynthesis.cancel();o.textContent='🔊 Escuchar';return}
+    const u=new SpeechSynthesisUtterance(x[0]+'. '+$('#txt').innerText);u.lang='es-PA';
+    const vs=speechSynthesis.getVoices(),vz=vs.filter(v=>/^es-PA/i.test(v.lang))[0]||vs.filter(v=>/^es/i.test(v.lang))[0];if(vz)u.voice=vz;else u.lang='es-ES';
+    u.onend=()=>{o.textContent='🔊 Escuchar'};o.textContent='⏹ Detener';speechSynthesis.speak(u)};
+  b.onclick=()=>{b.disabled=true;if(i<R.length-1)lectura(i+1);else avanzar(4,foto)};
+}
+
+// ---------- 4. Foto en familia ----------
+function foto(){
+  let f=null;
+  pantalla(4,`<h1>Foto en familia</h1><div class="card"><p>Si desea, tómese una foto realizando la actividad. Es opcional.</p><div id="vista"></div></div>
+  <input class="vh" id="ff" type="file" accept="image/*" capture="environment"><label class="btn" for="ff" id="lff">📷 Tomar foto en familia</label>
+  <div class="msg" id="msg"></div><button class="btn verde" id="ok" hidden>Continuar con esta foto</button><button class="btn sec" id="om">Omitir este paso</button>`);
+  $('#ff').onchange=async e=>{const x=e.target.files[0];if(!x)return;
+    try{f=await comprimir(x);$('#vista').innerHTML='<img class="vista" alt="Foto en familia" src="'+URL.createObjectURL(f)+'">';$('#lff').textContent='🔄 Repetir foto';$('#ok').hidden=false}catch(z){falla('No pudimos leer la foto. Intente de nuevo.')}};
+  $('#om').onclick=()=>avanzar(5,compromiso);
+  $('#ok').onclick=async()=>{$('#ok').disabled=true;$('#ok').textContent='Guardando…';
+    try{const p=await subir(f);await rpc('guardar_foto_familia',{p_cedula:S.ced,p_path:p});avanzar(5,compromiso)}
+    catch(z){falla('No pudimos subir la foto. Puede intentar otra vez u omitir este paso.');$('#ok').disabled=false;$('#ok').textContent='Continuar con esta foto'}};
+}
+
+// ---------- 5. Compromiso ----------
+function compromiso(){
+  pantalla(5,`<h1>Compromiso familiar para diciembre: El frasco de la gratitud</h1><div class="card">${G}</div><div class="msg" id="msg"></div><button class="btn verde" id="fin">He terminado el taller</button>`);
+  $('#fin').onclick=async()=>{$('#fin').disabled=true;try{const r=await rpc('completar',{p_cedula:S.ced});Object.assign(S,{nombre:r.nombre,apellido:r.apellido,estudiante:r.estudiante,codigo:r.codigo,completado_en:r.completado_en});constancia()}catch(e){falla();$('#fin').disabled=false}};
+}
+
+// ---------- 6. Constancia ----------
+async function constancia(){
+  pantalla(6,'<h1>Preparando su constancia…</h1><p>Un momento, por favor.</p>');
+  try{
+    const blob=await crearPDF(S),file=new File([blob],'Constancia-'+S.codigo+'.pdf',{type:'application/pdf'});
+    const share=!!(navigator.canShare&&navigator.canShare({files:[file]}));
+    pantalla(6,`<div class="hero" aria-hidden="true">🎉</div><h1 class="c">¡Felicidades, ${esc(S.nombre)}!</h1><div class="card"><p>Usted completó el taller. Gracias por existir, gracias por estar. Su código es <b>${esc(S.codigo)}</b>.</p>${share?'':'<p><b>Descargue el PDF y envíelo desde WhatsApp con el clip de adjuntar.</b></p>'}</div>
+    ${share?'<button class="btn verde" id="sh">📲 Compartir por WhatsApp</button>':''}<a class="btn sec" id="dl" download="${esc(file.name)}">⬇️ Descargar PDF</a>`);
+    $('#dl').href=URL.createObjectURL(blob);
+    if(share)$('#sh').onclick=()=>navigator.share({files:[file],title:'Mi constancia'}).catch(()=>{});
+  }catch(e){pantalla(6,'<h1>No pudimos crear el PDF</h1><div class="card"><p>Revise su internet e intente de nuevo.</p></div><button class="btn" id="re">Intentar de nuevo</button>');$('#re').onclick=constancia}
+}
+bienvenida();
+})();
