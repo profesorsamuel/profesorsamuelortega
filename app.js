@@ -60,7 +60,7 @@ async function avanzar(n,sig){try{await rpc('avanzar_paso',{p_cedula:S.ced,p_pas
 // ---------- 1. Bienvenida ----------
 function bienvenida(){
   pantalla(1,`<div class="hero" aria-hidden="true">🫙</div><h1 class="c">Gracias por existir – La gratitud como hábito familiar</h1>
-  <div class="card"><p>Taller para familias de 9.º C. Son 5 pasos sencillos:</p><ol><li>Escriba sus datos.</li><li>Lea el taller.</li><li>Haga la actividad en familia.</li><li>Reciba su constancia.</li></ol><p>Tome unos 15 minutos. Puede hacerlo del 2 al 4 de diciembre.</p></div>
+  <div class="card"><p>Taller para familias de 9.º C. Es muy sencillo:</p><ol><li>Escriba sus datos.</li><li>Lea el taller.</li><li>Haga la actividad en familia.</li><li>Reciba su constancia.</li></ol><p>Tome unos 15 minutos. Puede hacerlo del 2 al 4 de diciembre.</p></div>
   <button class="btn" id="b1">Comenzar</button><button class="btn sec" id="b2">Ya empecé. Quiero continuar</button>`);
   $('#b1').onclick=registro;$('#b2').onclick=reanudar;
 }
@@ -80,9 +80,9 @@ async function entrar(c){
 }
 
 // ---------- 2. Registro ----------
-function registro(){
+function registro(corr){
   let fced=null,sin=false;
-  pantalla(2,`<h1>Sus datos</h1><form id="f" novalidate>
+  pantalla(2,`<h1>${corr?'Corregir mis datos':'Sus datos'}</h1>${corr?'<div class="card"><p>Escriba sus datos de nuevo. Use la misma cédula. Si no toma una foto nueva, se conserva la anterior.</p></div>':''}<form id="f" novalidate>
   <label for="nom">Nombre</label><input id="nom" type="text" autocomplete="given-name"><p class="err" id="e-nom"></p>
   <label for="ape">Apellido</label><input id="ape" type="text" autocomplete="family-name"><p class="err" id="e-ape"></p>
   <label for="wa">Número de WhatsApp</label><p class="ayuda-txt">Lo usaremos solo para contactarle si hace falta.</p><input id="wa" type="tel" inputmode="numeric" placeholder="6123 4567"><p class="err" id="e-wa"></p>
@@ -95,7 +95,8 @@ function registro(){
   <div id="bf" hidden><label for="fn">Fecha de nacimiento del estudiante</label><input id="fn" type="date"><p class="err" id="e-fn"></p><button type="button" class="btn sec" id="t2">Mejor escribir la cédula</button></div>
   <label for="gr">Grupo</label><input id="gr" type="text" value="9.º C" readonly>
   <label class="chk" for="chk"><input id="chk" type="checkbox"><span>Autorizo el uso de estos datos (incluida mi cédula y mi número de WhatsApp) únicamente para comprobar que realicé el taller. Solo el docente podrá verlos.</span></label><p class="err" id="e-chk"></p>
-  <div class="msg" id="msg"></div><button class="btn" type="submit" id="env">Continuar</button></form>`);
+  <div class="msg" id="msg"></div><button class="btn" type="submit" id="env">Continuar</button><button type="button" class="btn sec" id="vol">← Volver</button></form>`);
+  $('#vol').onclick=()=>corr?lectura(0):bienvenida();
   $('#fc').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#e-fc').textContent='';
     try{fced=await comprimir(f);$('#vista').innerHTML='<img class="vista" alt="Foto de su cédula" src="'+URL.createObjectURL(fced)+'">';$('#lfc').textContent='🔄 Repetir foto'}catch(x){$('#e-fc').textContent='No pudimos leer la foto. Intente de nuevo.'}};
   const tog=v=>{sin=v;$('#bc').hidden=v;$('#bf').hidden=!v};
@@ -108,7 +109,7 @@ function registro(){
     let w=v('wa').replace(/\D/g,'');if(w.length===11&&w.indexOf('507')===0)w=w.slice(3);
     if(w.length!==8)err.wa='El número debe tener 8 dígitos. Ejemplo: 6123 4567';
     const c=normCed(v('ced'));if(!RX.test(c))err.ced='Revise su cédula. Ejemplo: 8-123-456';
-    if(!fced)err.fc='Falta la foto de su cédula. Toque el botón para tomarla.';
+    if(!fced&&!corr)err.fc='Falta la foto de su cédula. Toque el botón para tomarla.';
     if(v('est').length<3)err.est='Escriba el nombre del estudiante.';
     let ce=null,alt=null;
     if(sin){alt=v('fn');if(!alt)err.fn='Escriba la fecha de nacimiento.'}
@@ -117,7 +118,7 @@ function registro(){
     const ks=Object.keys(err);
     if(ks.length){ks.forEach(k=>{$('#e-'+k).textContent=err[k];const i=$('#'+k);if(i)i.setAttribute('aria-invalid','true')});const p=$('#e-'+ks[0]);p.scrollIntoView({block:'center'});return}
     const b=$('#env');b.disabled=true;b.textContent='Guardando…';
-    try{const path=await subir(fced);
+    try{const path=fced?await subir(fced):null;
       await rpc('guardar_registro',{p_nombre:v('nom'),p_apellido:v('ape'),p_whatsapp:'+507'+w,p_cedula:c,p_foto:path,p_est:v('est'),p_est_ced:ce,p_sin:sin,p_alt:alt,p_consent:true});
       if(!await entrar(c))throw 0}
     catch(x){b.disabled=false;b.textContent='Continuar';falla('No pudimos guardar sus datos. Revise su internet e intente de nuevo. Si sigue igual, toque Ayuda.')}};
@@ -127,7 +128,8 @@ function registro(){
 function lectura(i){
   const x=R[i];
   pantalla(3,`<p class="sub">Lectura ${i+1} de ${R.length}</p><h1>${x[0]}</h1><div class="card" id="txt">${x[1]}</div>
-  <button class="btn sec" id="oir">🔊 Escuchar</button><div class="msg" id="msg"></div><button class="btn" id="sig" disabled></button>`);
+  <button class="btn sec" id="oir">🔊 Escuchar</button><div class="msg" id="msg"></div><button class="btn" id="sig" disabled></button><button class="btn sec" id="vol">← ${i?'Volver':'Corregir mis datos'}</button>`);
+  $('#vol').onclick=()=>i?lectura(i-1):registro(true);
   const b=$('#sig');let s=25;
   (function tick(){if(s>0){b.textContent='Continuar (espere '+s+' s)';s--;T=setTimeout(tick,1000)}else{b.disabled=false;b.textContent='Continuar'}})();
   const o=$('#oir');if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)o.hidden=true;
@@ -143,7 +145,8 @@ function foto(){
   let f=null;
   pantalla(4,`<h1>Foto en familia</h1><div class="card"><p>Si desea, tómese una foto realizando la actividad. Es opcional.</p><div id="vista"></div></div>
   <input class="vh" id="ff" type="file" accept="image/*" capture="environment"><label class="btn" for="ff" id="lff">📷 Tomar foto en familia</label>
-  <div class="msg" id="msg"></div><button class="btn verde" id="ok" hidden>Continuar con esta foto</button><button class="btn sec" id="om">Omitir este paso</button>`);
+  <div class="msg" id="msg"></div><button class="btn verde" id="ok" hidden>Continuar con esta foto</button><button class="btn sec" id="om">Omitir este paso</button><button class="btn sec" id="vol">← Volver</button>`);
+  $('#vol').onclick=()=>lectura(R.length-1);
   $('#ff').onchange=async e=>{const x=e.target.files[0];if(!x)return;
     try{f=await comprimir(x);$('#vista').innerHTML='<img class="vista" alt="Foto en familia" src="'+URL.createObjectURL(f)+'">';$('#lff').textContent='🔄 Repetir foto';$('#ok').hidden=false}catch(z){falla('No pudimos leer la foto. Intente de nuevo.')}};
   $('#om').onclick=()=>avanzar(5,compromiso);
@@ -154,7 +157,8 @@ function foto(){
 
 // ---------- 5. Compromiso ----------
 function compromiso(){
-  pantalla(5,`<h1>Compromiso familiar para diciembre: El frasco de la gratitud</h1><div class="card">${G}</div><div class="msg" id="msg"></div><button class="btn verde" id="fin">He terminado el taller</button>`);
+  pantalla(5,`<h1>Compromiso familiar para diciembre: El frasco de la gratitud</h1><div class="card">${G}</div><div class="msg" id="msg"></div><button class="btn verde" id="fin">He terminado el taller</button><button class="btn sec" id="vol">← Volver</button>`);
+  $('#vol').onclick=foto;
   $('#fin').onclick=async()=>{$('#fin').disabled=true;try{const r=await rpc('completar',{p_cedula:S.ced});Object.assign(S,{nombre:r.nombre,apellido:r.apellido,estudiante:r.estudiante,codigo:r.codigo,completado_en:r.completado_en});constancia()}catch(e){falla();$('#fin').disabled=false}};
 }
 
