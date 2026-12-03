@@ -1,8 +1,8 @@
-// EDITE SOLO ESTE ARCHIVO. Use la clave "anon public" (NUNCA la "service_role").
+// EDITE SOLO ESTE ARCHIVO. Use la clave "anon public" o "publishable" (NUNCA la "service_role" ni la "secret").
 window.CONFIG = {
-  SUPABASE_URL: "https://SU-PROYECTO.supabase.co",
-  SUPABASE_KEY: "SU-CLAVE-ANON-PUBLICA",
-  WHATSAPP_AYUDA: "50760000000", // número de ayuda con código de país, sin + ni espacios
+  SUPABASE_URL: "https://sxtvimqixczqoqzvwkfh.supabase.co",
+  SUPABASE_KEY: "sb_publishable_rGlDJIOFOK5lu-QKR0pjyQ_uJnjVfTU",
+  WHATSAPP_AYUDA: "50760000000", // CAMBIE: su número con código de país, sin + ni espacios
   LOGO: "",  // opcional: logo del centro como data:image/png;base64,....
   SELLO: ""  // opcional: sello del centro como data:image/png;base64,....
 };
