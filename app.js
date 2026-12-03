@@ -125,11 +125,13 @@ function registro(corr){
 }
 
 // ---------- 3. Lectura ----------
-function lectura(i){
+const L=[0,1,2,3,4,'e1',5,6,'e2'];
+function lectura(k){
+  const i=L[k];if(typeof i==='string')return evid(k,i);
   const x=R[i];
   pantalla(3,`<p class="sub">Lectura ${i+1} de ${R.length}</p><h1>${x[0]}</h1><div class="card" id="txt">${x[1]}</div>
-  <button class="btn sec" id="oir">🔊 Escuchar</button><div class="msg" id="msg"></div><button class="btn" id="sig" disabled></button><button class="btn sec" id="vol">← ${i?'Volver':'Corregir mis datos'}</button>`);
-  $('#vol').onclick=()=>i?lectura(i-1):registro(true);
+  <button class="btn sec" id="oir">🔊 Escuchar</button><div class="msg" id="msg"></div><button class="btn" id="sig" disabled></button><button class="btn sec" id="vol">← ${k?'Volver':'Corregir mis datos'}</button>`);
+  $('#vol').onclick=()=>k?lectura(k-1):registro(true);
   const b=$('#sig');let s=25;
   (function tick(){if(s>0){b.textContent='Continuar (espere '+s+' s)';s--;T=setTimeout(tick,1000)}else{b.disabled=false;b.textContent='Continuar'}})();
   const o=$('#oir');if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)o.hidden=true;
@@ -137,7 +139,7 @@ function lectura(i){
     const u=new SpeechSynthesisUtterance(x[0]+'. '+$('#txt').innerText);u.lang='es-PA';
     const vs=speechSynthesis.getVoices(),vz=vs.filter(v=>/^es-PA/i.test(v.lang))[0]||vs.filter(v=>/^es/i.test(v.lang))[0];if(vz)u.voice=vz;else u.lang='es-ES';
     u.onend=()=>{o.textContent='🔊 Escuchar'};o.textContent='⏹ Detener';speechSynthesis.speak(u)};
-  b.onclick=()=>{b.disabled=true;if(i<R.length-1)lectura(i+1);else avanzar(4,foto)};
+  b.onclick=()=>{b.disabled=true;if(k<L.length-1)lectura(k+1);else avanzar(4,foto)};
 }
 
 // ---------- 4. Foto en familia ----------
@@ -146,7 +148,7 @@ function foto(){
   pantalla(4,`<h1>Foto en familia</h1><div class="card"><p>Si desea, tómese una foto realizando la actividad. Es opcional.</p><div id="vista"></div></div>
   <input class="vh" id="ff" type="file" accept="image/*" capture="environment"><label class="btn" for="ff" id="lff">📷 Tomar foto en familia</label>
   <div class="msg" id="msg"></div><button class="btn verde" id="ok" hidden>Continuar con esta foto</button><button class="btn sec" id="om">Omitir este paso</button><button class="btn sec" id="vol">← Volver</button>`);
-  $('#vol').onclick=()=>lectura(R.length-1);
+  $('#vol').onclick=()=>lectura(L.length-1);
   $('#ff').onchange=async e=>{const x=e.target.files[0];if(!x)return;
     try{f=await comprimir(x);$('#vista').innerHTML='<img class="vista" alt="Foto en familia" src="'+URL.createObjectURL(f)+'">';$('#lff').textContent='🔄 Repetir foto';$('#ok').hidden=false}catch(z){falla('No pudimos leer la foto. Intente de nuevo.')}};
   $('#om').onclick=()=>avanzar(5,compromiso);
@@ -155,11 +157,34 @@ function foto(){
     catch(z){falla('No pudimos subir la foto. Puede intentar otra vez u omitir este paso.');$('#ok').disabled=false;$('#ok').textContent='Continuar con esta foto'}};
 }
 
+// ---------- Evidencias por actividad ----------
+const camHTML=(id,t)=>`<div id="v${id}"></div><input class="vh" id="${id}" type="file" accept="image/*" capture="environment"><label class="btn" for="${id}" id="l${id}">📷 ${t}</label>`;
+function camBind(id,cb){$('#'+id).onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const b=await comprimir(f);$('#v'+id).innerHTML='<img class="vista" alt="Foto tomada" src="'+URL.createObjectURL(b)+'">';$('#l'+id).textContent='🔄 Repetir foto';cb(b)}catch(x){falla('No pudimos leer la foto. Intente de nuevo.')}}}
+const EV={e1:['Evidencia: La palabra mágica','Tomen una foto de la familia haciendo la Actividad 1, o de los papelitos con las gracias.','act1'],
+  e2:['Evidencia: Gracias por existir','Tomen una foto de la familia haciendo la Actividad 2, o de las hojas con los mensajes.','act2']};
+function evid(k,t){
+  const x=EV[t];let f=null;
+  pantalla(3,`<p class="sub">Evidencia de la actividad</p><h1>${x[0]}</h1><div class="card"><p>${x[1]}</p>${camHTML('cf','Tomar foto')}</div><div class="msg" id="msg"></div><button class="btn verde" id="ok" hidden>Guardar y continuar</button><button class="btn sec" id="no">No puedo tomar la foto</button><button class="btn sec" id="vol">← Volver</button>`);
+  const sig=()=>k<L.length-1?lectura(k+1):avanzar(4,foto);
+  camBind('cf',b=>{f=b;$('#ok').hidden=false;$('#no').hidden=true});
+  $('#no').onclick=sig;$('#vol').onclick=()=>lectura(k-1);
+  $('#ok').onclick=async()=>{$('#ok').disabled=true;$('#ok').textContent='Guardando…';
+    try{const p=await subir(f);await rpc('guardar_evidencia',{p_cedula:S.ced,p_tipo:x[2],p_path:p});sig()}
+    catch(e){falla('No pudimos subir la foto. Intente otra vez o toque "No puedo tomar la foto".');$('#ok').disabled=false;$('#ok').textContent='Guardar y continuar'}};
+}
+
 // ---------- 5. Compromiso ----------
 function compromiso(){
-  pantalla(5,`<h1>Compromiso familiar para diciembre: El frasco de la gratitud</h1><div class="card">${G}</div><div class="msg" id="msg"></div><button class="btn verde" id="fin">He terminado el taller</button><button class="btn sec" id="vol">← Volver</button>`);
+  let f=null;
+  pantalla(5,`<h1>Compromiso familiar para diciembre: El frasco de la gratitud</h1><div class="card">${G}</div><div class="card"><h2>Evidencia del frasco</h2><p>Tome una foto del frasco o la caja de la gratitud, o del lugar donde lo pondrán.</p>${camHTML('cf','Tomar foto del frasco')}</div><div class="msg" id="msg"></div><button class="btn verde" id="fin" hidden>He terminado el taller</button><button class="btn sec" id="no">No puedo tomar la foto</button><button class="btn sec" id="vol">← Volver</button>`);
+  camBind('cf',b=>{f=b;$('#fin').hidden=false;$('#no').hidden=true});
+  $('#no').onclick=()=>{$('#no').hidden=true;$('#fin').hidden=false};
   $('#vol').onclick=foto;
-  $('#fin').onclick=async()=>{$('#fin').disabled=true;try{const r=await rpc('completar',{p_cedula:S.ced});Object.assign(S,{nombre:r.nombre,apellido:r.apellido,estudiante:r.estudiante,codigo:r.codigo,completado_en:r.completado_en});constancia()}catch(e){falla();$('#fin').disabled=false}};
+  $('#fin').onclick=async()=>{$('#fin').disabled=true;
+    try{if(f){const p=await subir(f);await rpc('guardar_evidencia',{p_cedula:S.ced,p_tipo:'frasco',p_path:p})}
+      const r=await rpc('completar',{p_cedula:S.ced});Object.assign(S,{nombre:r.nombre,apellido:r.apellido,estudiante:r.estudiante,codigo:r.codigo,completado_en:r.completado_en});constancia()}
+    catch(e){falla();$('#fin').disabled=false}};
 }
 
 // ---------- 6. Constancia ----------
