@@ -60,10 +60,31 @@ async function avanzar(n,sig){try{await rpc('avanzar_paso',{p_cedula:S.ced,p_pas
 // ---------- 1. Bienvenida ----------
 function bienvenida(){
   pantalla(1,`<div class="hero" aria-hidden="true">🫙</div><h1 class="c">Gracias por existir – La gratitud como hábito familiar</h1>
-  <div class="card palabras"><h2>Palabras del consejero</h2><p>Estimadas familias: los hijos aprenden más de lo que ven en casa que de lo que escuchan. Por eso los invito a dar el ejemplo.</p><p>Les pido que se tomen el tiempo de hacer este taller con calma y de forma real, no solo para cumplir ni para llenar un requisito. Siéntense con sus hijos, conversen, agradézcanse de verdad y vivan la actividad juntos.</p><p><b>Eso es educar:</b> estar presentes y enseñar con el ejemplo. Muchas gracias por su compromiso.</p></div>
+  <div class="card palabras"><h2>Palabras del consejero</h2><p>Estimadas familias: los hijos aprenden más de lo que ven en casa que de lo que escuchan. Por eso los invito a dar el ejemplo.</p><p>Les pido que se tomen el tiempo de hacer este taller con calma y de forma real, no solo para cumplir ni para llenar un requisito. Siéntense con sus hijos, conversen, agradézcanse de verdad y vivan la actividad juntos.</p><p><b>Eso es educar:</b> estar presentes y enseñar con el ejemplo. Muchas gracias por su compromiso.</p><button class="btn sec" id="pal-oir" type="button">🔊 Escuchar</button></div>
   <div class="card"><p>Taller para familias de 9.º C. Es muy sencillo:</p><ol><li>Escriba sus datos.</li><li>Lea el taller.</li><li>Haga la actividad en familia.</li><li>Reciba su constancia.</li></ol><p>Tome unos 15 minutos. Puede hacerlo del 2 al 4 de diciembre.</p></div>
   <button class="btn" id="b1">Comenzar</button><button class="btn sec" id="b2">Ya empecé. Quiero continuar</button>`);
   $('#b1').onclick=registro;$('#b2').onclick=reanudar;
+  // Palabras del consejero: se leen en voz alta de una vez
+  const po=$('#pal-oir'),ok=!!(window.speechSynthesis&&window.SpeechSynthesisUtterance);
+  if(!ok){po.hidden=true;return}
+  const T1='🔊 Escuchar',T2='⏹ Detener';let empezo=false,armado=false;
+  const hablar=()=>{if(!$('#pal-oir'))return;speechSynthesis.cancel();empezo=false;
+    const u=new SpeechSynthesisUtterance(Array.from(document.querySelectorAll('.palabras h2,.palabras p')).map(x=>x.innerText).join('. '));u.lang='es-PA';
+    const vs=speechSynthesis.getVoices(),vz=vs.filter(v=>/^es-PA/i.test(v.lang))[0]||vs.filter(v=>/^es/i.test(v.lang))[0];
+    if(vz)u.voice=vz;else u.lang='es-ES';
+    u.onstart=()=>{empezo=true;po.textContent=T2};u.onend=u.onerror=()=>{po.textContent=T1};
+    po.textContent=T2;speechSynthesis.speak(u);
+    setTimeout(()=>{if(!empezo&&!speechSynthesis.speaking){speechSynthesis.cancel();po.textContent=T1;armar()}},1200)};
+  // Si el navegador bloquea el audio automático, arranca con el primer toque en la pantalla
+  const armar=()=>{if(armado)return;armado=true;
+    const ev=['pointerdown','touchend','keydown','click'];
+    const go=e=>{if(!$('#pal-oir')){ev.forEach(n=>document.removeEventListener(n,go,true));return}
+      if(e.target&&e.target.closest&&e.target.closest('button,a,input'))return;
+      ev.forEach(n=>document.removeEventListener(n,go,true));hablar()};
+    ev.forEach(n=>document.addEventListener(n,go,true))};
+  po.onclick=()=>{if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();po.textContent=T1}else hablar()};
+  const ini=()=>{try{hablar()}catch(e){armar()}};
+  if(speechSynthesis.getVoices().length)ini();else{let h=false;const g=()=>{if(h)return;h=true;ini()};speechSynthesis.onvoiceschanged=g;setTimeout(g,400)}
 }
 function reanudar(){
   pantalla(1,`<h1>Continuar donde me quedé</h1><div class="card"><label for="rc">Escriba su cédula</label><p class="ayuda-txt">Ejemplo: 8-123-456</p><input id="rc" type="text" autocomplete="off" value="${esc(localStorage.getItem('gpe_ced')||'')}"><p class="err" id="e-rc"></p></div><div class="msg" id="msg"></div><button class="btn" id="go">Continuar</button><button class="btn sec" id="at">Volver</button>`);
@@ -163,16 +184,15 @@ function lectura(k){
 // ---------- 4. Foto en familia ----------
 function foto(){
   let f=null;
-  pantalla(4,`<h1>Foto en familia</h1><div class="card"><p>Si desea, tómese una foto realizando la actividad. Es opcional.</p><div id="vista"></div></div>
+  pantalla(4,`<h1>Foto en familia</h1><div class="card"><p><b>Este paso es obligatorio.</b> Tómense una foto <b>donde salga el cuerpo completo</b> de los padres y de los hijos, de pies a cabeza, <b>trabajando juntos en la actividad</b>.</p><ul><li>✔ Se ven completos, desde la cabeza hasta los pies.</li><li>✔ Se nota que están haciendo la actividad en familia.</li><li>✖ No sirve una foto a medio cuerpo, solo del rostro o sin los hijos.</li></ul><p>Pida a otra persona que tome la foto, o apoye el teléfono a cierta distancia. <b>El profesor revisará la foto.</b> Si no cumple, se le pedirá que la repita.</p><div id="vista"></div></div>
   <input class="vh" id="ff" type="file" accept="image/*" capture="environment"><label class="btn" for="ff" id="lff">📷 Tomar foto en familia</label>
-  <div class="msg" id="msg"></div><button class="btn verde" id="ok" hidden>Continuar con esta foto</button><button class="btn sec" id="om">Omitir este paso</button><button class="btn sec" id="vol">← Volver</button>`);
+  <div class="msg" id="msg"></div><button class="btn verde" id="ok" hidden>Continuar con esta foto</button><button class="btn sec" id="vol">← Volver</button>`);
   $('#vol').onclick=()=>lectura(L.length-1);
   $('#ff').onchange=async e=>{const x=e.target.files[0];if(!x)return;
     try{f=await comprimir(x);$('#vista').innerHTML='<img class="vista" alt="Foto en familia" src="'+URL.createObjectURL(f)+'">';$('#lff').textContent='🔄 Repetir foto';$('#ok').hidden=false}catch(z){falla('No pudimos leer la foto. Intente de nuevo.')}};
-  $('#om').onclick=()=>avanzar(5,compromiso);
   $('#ok').onclick=async()=>{$('#ok').disabled=true;$('#ok').textContent='Guardando…';
     try{const p=await subir(f);await rpc('guardar_foto_familia',{p_cedula:S.ced,p_path:p});avanzar(5,compromiso)}
-    catch(z){falla('No pudimos subir la foto. Puede intentar otra vez u omitir este paso.');$('#ok').disabled=false;$('#ok').textContent='Continuar con esta foto'}};
+    catch(z){falla('No pudimos subir la foto. Revise su internet e intente otra vez.');$('#ok').disabled=false;$('#ok').textContent='Continuar con esta foto'}};
 }
 
 // ---------- Evidencias por actividad (foto + texto, obligatorias) ----------

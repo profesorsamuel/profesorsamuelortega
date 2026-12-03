@@ -27,7 +27,7 @@
 - [ ] El botón de foto abre la cámara trasera; se ve la vista previa; "Repetir foto" funciona.
 - [ ] "El estudiante no tiene cédula" cambia a fecha de nacimiento y se puede revertir.
 - [ ] Lectura: "Continuar" se activa a los 25 s con cuenta regresiva; "Escuchar" lee en voz alta y "Detener" funciona.
-- [ ] Foto en familia: tomarla y continuar; y repetir el flujo con "Omitir este paso".
+- [ ] Foto en familia: es obligatoria (no hay "Omitir"); sin foto no se puede continuar. En admin.html, "Pedir repetir foto" devuelve al padre a ese paso y abre WhatsApp con el aviso.
 - [ ] "He terminado el taller" muestra la constancia; el PDF (carta horizontal) NO muestra cédula, foto ni WhatsApp.
 - [ ] **Compartir por WhatsApp** abre la hoja de compartir con el PDF adjunto (Android y iPhone). Si el navegador no lo permite, solo aparece "Descargar PDF" y el texto del clip.
 - [ ] "Descargar PDF" funciona siempre.
