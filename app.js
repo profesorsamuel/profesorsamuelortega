@@ -58,7 +58,15 @@ function falla(m){const e=$('#msg');if(e)e.textContent=m||MSG}
 async function avanzar(n,sig){try{await rpc('avanzar_paso',{p_cedula:S.ced,p_paso:n});sig()}catch(e){falla()}}
 
 // ---------- 1. Bienvenida ----------
+const LIMITE=Date.parse('2026-12-04T11:50:00-05:00');
+let cerradoServidor=false;
+const cerrado=()=>cerradoServidor||Date.now()>=LIMITE;
+function cierre(){
+ pantalla(1,`<div class="hero">🔒</div><h1 class="c">Inscripciones cerradas</h1><div class="card"><p>El plazo para iniciar el taller Escuela para Padres finalizó el viernes 4 de diciembre de 2026 a las 11:50 a. m. (hora de Panamá).</p><p>Gracias por su comprensión. Si ya se registró, puede continuar o consultar su certificado.</p></div><button class="btn" id="b2">Ya empecé. Quiero continuar</button>`);
+ $('#b2').onclick=reanudar;
+}
 function bienvenida(){
+ if(cerrado())return cierre();
   pantalla(1,`<div class="hero" aria-hidden="true">🫙</div><h1 class="c">Gracias por existir – La gratitud como hábito familiar</h1>
   <div class="card palabras"><h2>Palabras del consejero</h2><p>Estimadas familias: los hijos aprenden más de lo que ven en casa que de lo que escuchan. Por eso los invito a dar el ejemplo.</p><p>Les pido que se tomen el tiempo de hacer este taller con calma y de forma real, no solo para cumplir ni para llenar un requisito. Siéntense con sus hijos, conversen, agradézcanse de verdad y vivan la actividad juntos.</p><p><b>Eso es educar:</b> estar presentes y enseñar con el ejemplo. Muchas gracias por su compromiso.</p><p class="ayuda-txt" id="pal-hint" hidden><b>👆 Toque cualquier parte vacía de la pantalla para escuchar este mensaje.</b></p><button class="btn sec" id="pal-oir" type="button">🔊 Escuchar</button></div>
   <div class="card"><p>Taller para familias de 9.º C. Es muy sencillo:</p><ol><li>Escriba sus datos.</li><li>Lea el taller.</li><li>Haga la actividad en familia.</li><li>Reciba su certificado.</li></ol><p>Tome unos 15 minutos. Puede hacerlo del 2 al 4 de diciembre.</p></div>
@@ -103,6 +111,7 @@ async function entrar(c){
 
 // ---------- 2. Registro ----------
 function registro(corr){
+  if(!corr&&cerrado())return cierre();
   let fced=null,sin=false;
   pantalla(2,`<h1>${corr?'Corregir mis datos':'Sus datos'}</h1>${corr?'<div class="card"><p>Escriba sus datos de nuevo. Use la misma cédula. Si no toma una foto nueva, se conserva la anterior.</p></div>':''}<form id="f" novalidate>
   <label for="nom">Nombre</label><input id="nom" type="text" autocomplete="given-name"><p class="err" id="e-nom"></p>
@@ -123,6 +132,7 @@ function registro(corr){
   const tog=v=>{sin=v;$('#bc').hidden=v;$('#bf').hidden=!v};
   $('#t1').onclick=()=>tog(true);$('#t2').onclick=()=>tog(false);
   $('#f').onsubmit=async e=>{e.preventDefault();
+    if(!corr&&cerrado())return cierre();
     document.querySelectorAll('.err').forEach(x=>x.textContent='');document.querySelectorAll('[aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'));
     const err={},v=id=>$('#'+id).value.trim();
     if(v('nom').length<2)err.nom='Escriba su nombre.';
@@ -141,7 +151,7 @@ function registro(corr){
     try{const path=fced?await subir(fced):null;
       await rpc('guardar_registro',{p_nombre:v('nom'),p_apellido:v('ape'),p_whatsapp:'+507'+w,p_cedula:c,p_foto:path,p_est:v('est'),p_est_ced:ce,p_sin:sin,p_alt:alt,p_consent:true});
       if(!await entrar(c))throw 0}
-    catch(x){b.disabled=false;b.textContent='Continuar';falla('No pudimos guardar sus datos. Revise su internet e intente de nuevo. Si sigue igual, toque Ayuda.')}};
+    catch(x){if(String(x).includes('inscripciones_cerradas')){cerradoServidor=true;return cierre()}b.disabled=false;b.textContent='Continuar';falla('No pudimos guardar sus datos. Revise su internet e intente de nuevo. Si sigue igual, toque Ayuda.')}};
 }
 
 // ---------- 3. Lectura ----------
@@ -257,4 +267,10 @@ function revision(){
     catch(e){falla();b.disabled=false;b.textContent='Ver si ya fue aprobado'}};
 }
 bienvenida();
+async function verificarCierre(){
+ try{cerradoServidor=await rpc('inscripciones_cerradas',{})===true}catch(e){}
+ if(cerrado()&&!S.ced&&($('#b1')||$('#f')))cierre();
+}
+verificarCierre();setInterval(verificarCierre,15000);
+setInterval(()=>{if(cerrado()&&!S.ced&&($('#b1')||$('#f')))cierre()},1000);
 })();
